@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.1] - 2026-11-29
+
+### Added
+
+- AI agent scaffolding
+
 ## [Unreleased]
 
 ## [0.2.0] - 2026-11-07

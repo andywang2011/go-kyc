@@ -1,0 +1,15 @@
+---
+description: go-kyc 库修改约定（多 Provider、Start/Status/Webhook）
+globs:
+  - "go-kyc/**/*"
+---
+
+# go-kyc
+
+事实源 [CLAUDE.md](../../CLAUDE.md)；通用规范 [docs/GO_LIBS.md](../../../docs/GO_LIBS.md)。
+
+- 入口 `NewFake` / `NewAliyunRealName` / `NewStripeIdentity` / `NewPersona`。
+- `Provider`：Start、Status、VerifyWebhook（HMAC、tolerance、ErrWebhookUnverifiable）。
+- 约束：无 viper/env/Fatal/单例、HTTP 可注入、证件与 secret 禁入日志。
+- `Provider` 契约或 webhook 验签变更 → CHANGELOG + major（安全行为需充分测试）。
+- 测试用 Fake + httptest + webhook 边界用例。
