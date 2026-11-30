@@ -55,24 +55,9 @@ func (p *aliyunRealNameProvider) Start(ctx context.Context, req StartRequest) (S
 		return StartResult{}, fmt.Errorf("aliyun encode request: %w", err)
 	}
 
-	reqURL := p.baseURL + aliyunInitVerifyPath
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, reqURL, bytes.NewReader(body))
+	respBody, err := p.doSigned(ctx, aliyunInitVerifyPath, body)
 	if err != nil {
-		return StartResult{}, fmt.Errorf("aliyun create request: %w", err)
-	}
-	httpReq.Header.Set("Content-Type", "application/json")
-	httpReq.Header.Set("x-acs-accesskey-id", p.accessKeyID)
-	httpReq.Header.Set("x-acs-accesskey-secret", p.accessKeySecret)
-
-	resp, err := p.client.Do(httpReq)
-	if err != nil {
-		return StartResult{}, fmt.Errorf("aliyun request: %w", err)
-	}
-	defer resp.Body.Close()
-
-	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return StartResult{}, fmt.Errorf("aliyun api error: status %d: %s", resp.StatusCode, strings.TrimSpace(string(respBody)))
+		return StartResult{}, err
 	}
 
 	var parsed struct {
@@ -89,9 +74,9 @@ func (p *aliyunRealNameProvider) Start(ctx context.Context, req StartRequest) (S
 	if parsed.Code != "" && parsed.Code != "200" {
 		msg := parsed.Message
 		if msg == "" {
-			msg = string(respBody)
+			msg = "aliyun start failed"
 		}
-		return StartResult{}, fmt.Errorf("aliyun start failed: %s", msg)
+		return StartResult{}, fmt.Errorf("aliyun start failed: code=%s msg=%s", parsed.Code, msg)
 	}
 	if parsed.ResultObject.CertifyID == "" {
 		return StartResult{}, fmt.Errorf("aliyun missing certify id")
@@ -114,33 +99,27 @@ func (p *aliyunRealNameProvider) Status(ctx context.Context, externalID string) 
 		return StatusResult{}, err
 	}
 
-	reqURL := p.baseURL + "/api/DescribeFaceVerify"
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, reqURL, bytes.NewReader(body))
+	respBody, err := p.doSigned(ctx, "/api/DescribeFaceVerify", body)
 	if err != nil {
-		return StatusResult{}, fmt.Errorf("aliyun create request: %w", err)
-	}
-	httpReq.Header.Set("Content-Type", "application/json")
-	httpReq.Header.Set("x-acs-accesskey-id", p.accessKeyID)
-	httpReq.Header.Set("x-acs-accesskey-secret", p.accessKeySecret)
-
-	resp, err := p.client.Do(httpReq)
-	if err != nil {
-		return StatusResult{}, fmt.Errorf("aliyun request: %w", err)
-	}
-	defer resp.Body.Close()
-
-	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return StatusResult{}, fmt.Errorf("aliyun api error: status %d: %s", resp.StatusCode, strings.TrimSpace(string(respBody)))
+		return StatusResult{}, err
 	}
 
 	var parsed struct {
 		ResultObject struct {
 			Passed string `json:"Passed"`
 		} `json:"ResultObject"`
+		Code    string `json:"Code"`
+		Message string `json:"Message"`
 	}
 	if err := json.Unmarshal(respBody, &parsed); err != nil {
 		return StatusResult{}, fmt.Errorf("aliyun decode response: %w", err)
+	}
+	if parsed.Code != "" && parsed.Code != "200" {
+		msg := parsed.Message
+		if msg == "" {
+			msg = "aliyun status failed"
+		}
+		return StatusResult{}, fmt.Errorf("aliyun status failed: code=%s msg=%s", parsed.Code, msg)
 	}
 
 	st := StatusPending
@@ -159,4 +138,31 @@ func (p *aliyunRealNameProvider) Status(ctx context.Context, externalID string) 
 // (an authenticated API call) instead of trusting the callback body.
 func (p *aliyunRealNameProvider) VerifyWebhook(_ context.Context, _ http.Header, _ []byte) (WebhookEvent, error) {
 	return WebhookEvent{}, fmt.Errorf("aliyun webhook: %w", ErrWebhookUnverifiable)
+}
+
+func (p *aliyunRealNameProvider) doSigned(ctx context.Context, path string, body []byte) ([]byte, error) {
+	reqURL := p.baseURL + path
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, reqURL, bytes.NewReader(body))
+	if err != nil {
+		return nil, fmt.Errorf("aliyun create request: %w", err)
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	if err := signACS3(httpReq, body, p.accessKeyID, p.accessKeySecret); err != nil {
+		return nil, err
+	}
+	if httpReq.Header.Get("x-acs-accesskey-secret") != "" {
+		return nil, fmt.Errorf("aliyun: refusing to send access key secret on the wire")
+	}
+
+	resp, err := p.client.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("aliyun request: %w", err)
+	}
+	defer resp.Body.Close()
+
+	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("aliyun api error: status %d: %s", resp.StatusCode, truncateBody(respBody))
+	}
+	return respBody, nil
 }

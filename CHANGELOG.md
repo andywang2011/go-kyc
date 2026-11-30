@@ -8,6 +8,15 @@
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-11-30
+
+
+### Security
+
+- Aliyun real-name provider now signs requests with ACS3-HMAC-SHA256; AccessKey Secret is never sent as an HTTP header.
+- API error messages truncate response bodies to avoid leaking PII into logs.
+
+
 ## [0.2.0] - 2026-11-07
 
 ### Breaking

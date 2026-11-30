@@ -20,6 +20,12 @@ func TestNewAliyunRealNameInvalidConfig(t *testing.T) {
 
 func TestAliyunStartAndStatus(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("x-acs-accesskey-secret") != "" {
+			t.Error("access key secret must not be sent as a header")
+		}
+		if !strings.HasPrefix(r.Header.Get("Authorization"), "ACS3-HMAC-SHA256 ") {
+			t.Errorf("Authorization = %q", r.Header.Get("Authorization"))
+		}
 		switch r.URL.Path {
 		case aliyunInitVerifyPath:
 			var body map[string]string
