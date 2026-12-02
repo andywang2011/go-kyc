@@ -49,12 +49,15 @@ func signACS3(req *http.Request, body []byte, accessKeyID, accessKeySecret strin
 	req.Header.Set("x-acs-accesskey-id", accessKeyID)
 	// Never set x-acs-accesskey-secret.
 
-	signedHeaderNames := []string{
-		"host",
-		"x-acs-accesskey-id",
-		"x-acs-content-sha256",
-		"x-acs-date",
-		"x-acs-signature-nonce",
+	signedHeaderNames := []string{"host"}
+	seen := map[string]bool{"host": true}
+	for name := range req.Header {
+		canonical := strings.ToLower(name)
+		if !strings.HasPrefix(canonical, "x-acs-") || canonical == "x-acs-accesskey-secret" || seen[canonical] {
+			continue
+		}
+		seen[canonical] = true
+		signedHeaderNames = append(signedHeaderNames, canonical)
 	}
 	sort.Strings(signedHeaderNames)
 

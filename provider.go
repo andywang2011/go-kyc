@@ -25,6 +25,16 @@ type StartRequest struct {
 	ReturnURL string
 	// Locale is a BCP 47 language tag for the provider UI (optional).
 	Locale string
+	// CertName is the legal name. Aliyun InitFaceVerify requires it.
+	CertName string
+	// CertNo is the identity document number. Aliyun InitFaceVerify requires it.
+	CertNo string
+	// MetaInfo is the client device payload. Aliyun InitFaceVerify requires it.
+	MetaInfo string
+	// ProductCode is the Aliyun product code, for example ID_PRO.
+	ProductCode string
+	// CertType is the identity document type, for example IDENTITY_CARD.
+	CertType string
 }
 
 // StartResult holds provider-side identifiers after starting verification.

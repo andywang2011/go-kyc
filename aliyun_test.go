@@ -50,7 +50,11 @@ func TestAliyunStartAndStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	start, err := p.Start(context.Background(), StartRequest{SubjectID: "sub", ReturnURL: "https://return"})
+	start, err := p.Start(context.Background(), StartRequest{
+		SubjectID: "sub", ReturnURL: "https://return",
+		CertName: "张三", CertNo: "110101199001011234", MetaInfo: `{"zimVer":"3.0.0"}`,
+		ProductCode: "ID_PRO", CertType: "IDENTITY_CARD",
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +97,11 @@ func TestAliyunStartHTTPError(t *testing.T) {
 		AccessKeyID: "a", AccessKeySecret: "b", SceneID: "c",
 		BaseURL: srv.URL, HTTPClient: srv.Client(),
 	})
-	_, err := p.Start(context.Background(), StartRequest{SubjectID: "s", ReturnURL: "https://r"})
+	_, err := p.Start(context.Background(), StartRequest{
+		SubjectID: "s", ReturnURL: "https://r",
+		CertName: "张三", CertNo: "110101199001011234", MetaInfo: `{"zimVer":"3.0.0"}`,
+		ProductCode: "ID_PRO", CertType: "IDENTITY_CARD",
+	})
 	if err == nil || !strings.Contains(err.Error(), "400") {
 		t.Fatalf("Start() = %v", err)
 	}

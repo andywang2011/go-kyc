@@ -8,6 +8,9 @@ import (
 
 const (
 	defaultAliyunRealNameBaseURL = "https://cloudauth.aliyuncs.com"
+	// aliyunAPIVersion is the Cloudauth RPC version for InitFaceVerify and DescribeFaceVerify.
+	// Doc: https://help.aliyun.com/document_detail/154606.html
+	aliyunAPIVersion = "2019-03-07"
 	// Doc: https://help.aliyun.com/document_detail/154606.html
 	aliyunInitVerifyPath = "/api/InitFaceVerify"
 
