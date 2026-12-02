@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -19,6 +20,8 @@ type personaProvider struct {
 	baseURL          string
 	client           HTTPDoer
 	now              func() time.Time
+	mu               sync.Mutex
+	seenEvents       map[string]time.Time
 }
 
 // NewPersona creates a Persona inquiry provider stub.
@@ -156,34 +159,75 @@ func (p *personaProvider) VerifyWebhook(_ context.Context, headers http.Header, 
 		return WebhookEvent{}, fmt.Errorf("persona webhook: %w", err)
 	}
 
-	var payload struct {
+	var envelope struct {
 		Data struct {
 			ID         string `json:"id"`
 			Attributes struct {
-				Status string `json:"status"`
+				Name    string `json:"name"`
+				Payload struct {
+					Data struct {
+						ID         string `json:"id"`
+						Attributes struct {
+							Status string `json:"status"`
+						} `json:"attributes"`
+					} `json:"data"`
+				} `json:"payload"`
 			} `json:"attributes"`
 		} `json:"data"`
 		EventType string `json:"event_type"`
 	}
-	if err := json.Unmarshal(body, &payload); err != nil {
+	if err := json.Unmarshal(body, &envelope); err != nil {
 		return WebhookEvent{}, fmt.Errorf("persona webhook decode: %w", err)
 	}
-	if err := validateExternalID(payload.Data.ID); err != nil {
+	inquiry := envelope.Data.Attributes.Payload.Data
+	if err := validateExternalID(inquiry.ID); err != nil {
 		return WebhookEvent{}, err
 	}
-	st, err := mapPersonaStatus(payload.Data.Attributes.Status)
+	st, err := mapPersonaStatus(inquiry.Attributes.Status)
 	if err != nil {
 		return WebhookEvent{}, err
 	}
-	evType := payload.EventType
+	if err := p.claimEvent(envelope.Data.ID, p.now()); err != nil {
+		return WebhookEvent{}, err
+	}
+	evType := envelope.Data.Attributes.Name
+	if evType == "" {
+		evType = envelope.EventType
+	}
 	if evType == "" {
 		evType = headers.Get("Persona-Event-Type")
 	}
 	return WebhookEvent{
-		ExternalID: payload.Data.ID,
+		ExternalID: inquiry.ID,
+		EventID:    envelope.Data.ID,
 		Status:     st,
 		EventType:  evType,
 	}, nil
+}
+
+func (p *personaProvider) claimEvent(id string, now time.Time) error {
+	if strings.TrimSpace(id) == "" {
+		return fmt.Errorf("persona webhook missing event id")
+	}
+	window := p.webhookTolerance
+	if window <= 0 {
+		window = defaultWebhookTolerance
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.seenEvents == nil {
+		p.seenEvents = make(map[string]time.Time)
+	}
+	for seenID, at := range p.seenEvents {
+		if now.Sub(at) > window {
+			delete(p.seenEvents, seenID)
+		}
+	}
+	if at, ok := p.seenEvents[id]; ok && now.Sub(at) <= window {
+		return fmt.Errorf("persona webhook: %w", ErrWebhookDuplicate)
+	}
+	p.seenEvents[id] = now
+	return nil
 }
 
 func mapPersonaStatus(raw string) (Status, error) {
@@ -194,9 +238,7 @@ func mapPersonaStatus(raw string) (Status, error) {
 		return StatusApproved, nil
 	case "failed", "declined", "rejected", "expired":
 		return StatusRejected, nil
-	case "":
-		return StatusPending, nil
 	default:
-		return StatusPending, nil
+		return "", fmt.Errorf("persona: unknown inquiry status %q", raw)
 	}
 }

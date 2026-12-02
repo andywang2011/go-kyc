@@ -47,6 +47,9 @@ type StatusResult struct {
 type WebhookEvent struct {
 	// ExternalID is the provider verification session ID.
 	ExternalID string
+	// EventID is the provider event ID when the webhook is an envelope around
+	// the session, used to ignore a replay inside the signature window.
+	EventID string
 	// Status is the new verification status when known.
 	Status Status
 	// EventType is the raw provider event name when available.

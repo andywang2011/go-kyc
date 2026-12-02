@@ -27,6 +27,9 @@ var (
 	// ErrWebhookTimestampOutOfTolerance is returned when the signed timestamp is
 	// outside the allowed tolerance window.
 	ErrWebhookTimestampOutOfTolerance = errors.New("kyc webhook timestamp outside tolerance")
+	// ErrWebhookDuplicate is returned when the same event ID is delivered again
+	// inside the webhook tolerance window.
+	ErrWebhookDuplicate = errors.New("kyc webhook duplicate event")
 )
 
 // parsedSignature is the decoded form of a "t=<unix>,v1=<hex>" signature header.
