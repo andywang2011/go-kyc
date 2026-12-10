@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Security
+
+- Minimum Go version is now 1.27.4 (GO-2026-6859, `net/http` `MaxBytesReader` crash).
+
 ### Fixed
 
 - Persona webhooks read the inquiry id and status from `data.attributes.payload.data`. The event id is returned as `WebhookEvent.EventID` and a second delivery of the same id inside the tolerance window returns `ErrWebhookDuplicate` (in-process only). An unknown or empty inquiry status is an error instead of `pending`. `completed` still maps to approved.
