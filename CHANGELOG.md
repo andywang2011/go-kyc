@@ -11,10 +11,11 @@
 ### Security
 
 - Minimum Go version is now 1.27.4 (GO-2026-6859, `net/http` `MaxBytesReader` crash).
+- **Behaviour change:** Persona inquiry status `completed` maps to pending, not approved. Only `approved` and `passed` approve.
 
 ### Fixed
 
-- Persona webhooks read the inquiry id and status from `data.attributes.payload.data`. The event id is returned as `WebhookEvent.EventID` and a second delivery of the same id inside the tolerance window returns `ErrWebhookDuplicate` (in-process only). An unknown or empty inquiry status is an error instead of `pending`. `completed` still maps to approved.
+- Persona webhooks read the inquiry id and status from `data.attributes.payload.data`. The event id is returned as `WebhookEvent.EventID` and a second delivery of the same id inside the tolerance window returns `ErrWebhookDuplicate` (in-process only). An unknown or empty inquiry status is an error instead of `pending`. 
 - Aliyun `Passed` values `T` and `F` map to approved and rejected. `InitFaceVerify` and `DescribeFaceVerify` send `x-acs-action` and `x-acs-version` (`2019-03-07`), and those headers are included in the ACS3 signature. `Start` requires `CertName`, `CertNo`, `MetaInfo`, `ProductCode`, and `CertType`. `Status` sends `SceneId` with `CertifyId`.
 
 ## [0.2.2] - 2026-11-30

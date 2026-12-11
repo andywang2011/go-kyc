@@ -232,9 +232,10 @@ func (p *personaProvider) claimEvent(id string, now time.Time) error {
 
 func mapPersonaStatus(raw string) (Status, error) {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case "pending", "created", "started", "in_progress":
+	// "completed" means the flow was finished, not that verification passed.
+	case "pending", "created", "started", "in_progress", "completed":
 		return StatusPending, nil
-	case "completed", "approved", "passed":
+	case "approved", "passed":
 		return StatusApproved, nil
 	case "failed", "declined", "rejected", "expired":
 		return StatusRejected, nil
