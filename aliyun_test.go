@@ -52,7 +52,7 @@ func TestAliyunStartAndStatus(t *testing.T) {
 
 	start, err := p.Start(context.Background(), StartRequest{
 		SubjectID: "sub", ReturnURL: "https://return",
-		CertName: "张三", CertNo: "110101199001011234", MetaInfo: `{"zimVer":"3.0.0"}`,
+		CertName: "\u5f20\u4e09", CertNo: "110101199001011234", MetaInfo: `{"zimVer":"3.0.0"}`,
 		ProductCode: "ID_PRO", CertType: "IDENTITY_CARD",
 	})
 	if err != nil {
@@ -99,7 +99,7 @@ func TestAliyunStartHTTPError(t *testing.T) {
 	})
 	_, err := p.Start(context.Background(), StartRequest{
 		SubjectID: "s", ReturnURL: "https://r",
-		CertName: "张三", CertNo: "110101199001011234", MetaInfo: `{"zimVer":"3.0.0"}`,
+		CertName: "\u5f20\u4e09", CertNo: "110101199001011234", MetaInfo: `{"zimVer":"3.0.0"}`,
 		ProductCode: "ID_PRO", CertType: "IDENTITY_CARD",
 	})
 	if err == nil || !strings.Contains(err.Error(), "400") {

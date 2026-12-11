@@ -95,7 +95,7 @@ func TestAliyunStartRequiresIdentityFields(t *testing.T) {
 	start, err := p2.Start(context.Background(), StartRequest{
 		SubjectID:   "sub",
 		ReturnURL:   "https://return",
-		CertName:    "张三",
+		CertName:    "\u5f20\u4e09",
 		CertNo:      "110101199001011234",
 		MetaInfo:    `{"zimVer":"3.0.0"}`,
 		ProductCode: "ID_PRO",
