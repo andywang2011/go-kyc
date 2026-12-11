@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `PersonaConfig.EventStore` (`WebhookEventStore`) shares webhook de-duplication across processes; without it de-duplication stays in-process.
+
 ### Security
 
 - Minimum Go version is now 1.27.4 (GO-2026-6859, `net/http` `MaxBytesReader` crash).

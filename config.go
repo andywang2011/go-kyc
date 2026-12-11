@@ -111,6 +111,9 @@ type PersonaConfig struct {
 	BaseURL string
 	// HTTPClient is the HTTP client used for requests; nil uses a client with a 10s timeout.
 	HTTPClient HTTPDoer
+	// EventStore de-duplicates webhook events across processes. Nil de-duplicates in
+	// this process only, which is not enough behind a load balancer.
+	EventStore WebhookEventStore
 }
 
 // Validate checks required Persona fields.

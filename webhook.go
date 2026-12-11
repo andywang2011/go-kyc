@@ -1,6 +1,7 @@
 package kyc
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -132,4 +133,11 @@ func verifyTimestampedHMAC(secret, header string, body []byte, tolerance time.Du
 		}
 	}
 	return nil
+}
+
+// WebhookEventStore remembers delivered webhook events. ClaimEvent atomically records
+// eventID for at least ttl and reports whether this is its first delivery (for example a
+// database unique key or Redis SET NX).
+type WebhookEventStore interface {
+	ClaimEvent(ctx context.Context, eventID string, ttl time.Duration) (first bool, err error)
 }
