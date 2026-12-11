@@ -50,7 +50,6 @@ func (p *stripeIdentityProvider) Start(ctx context.Context, req StartRequest) (S
 	form.Set("return_url", req.ReturnURL)
 	form.Set("metadata[subject_id]", req.SubjectID)
 	if req.Locale != "" {
-		form.Set("options[document][allowed_types][]", "driving_license")
 		form.Set("metadata[locale]", req.Locale)
 	}
 
@@ -70,7 +69,7 @@ func (p *stripeIdentityProvider) Start(ctx context.Context, req StartRequest) (S
 
 	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return StartResult{}, fmt.Errorf("stripe api error: status %d: %s", resp.StatusCode, strings.TrimSpace(string(respBody)))
+		return StartResult{}, fmt.Errorf("stripe api error: status %d", resp.StatusCode) // the body may hold personal data
 	}
 
 	var parsed struct {

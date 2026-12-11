@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Stripe: setting `Locale` no longer restricts verification to driving licences; API errors carry only the status code (P2 B36).
+
 ### Added
 
 - `PersonaConfig.EventStore` (`WebhookEventStore`) shares webhook de-duplication across processes; without it de-duplication stays in-process.
