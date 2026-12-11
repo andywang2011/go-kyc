@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-11
+
 ### Fixed
 
 - Stripe: setting `Locale` no longer restricts verification to driving licences; API errors carry only the status code (P2 B36).
