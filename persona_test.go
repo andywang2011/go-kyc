@@ -59,7 +59,7 @@ func TestPersonaStartStatusWebhook(t *testing.T) {
 	}
 
 	h := http.Header{}
-	webhookBody := []byte(`{"data":{"id":"inq_1","attributes":{"status":"declined"}},"event_type":"inquiry.declined"}`)
+	webhookBody := []byte(`{"data":{"type":"event","id":"evt_declined","attributes":{"name":"inquiry.declined","payload":{"data":{"type":"inquiry","id":"inq_1","attributes":{"status":"declined"}}}}}}`)
 	h.Set("Persona-Signature", signTimestamped("whsec_persona", time.Now().Unix(), webhookBody))
 	ev, err := p.VerifyWebhook(context.Background(), h, webhookBody)
 	if err != nil || ev.Status != StatusRejected {
@@ -75,7 +75,7 @@ func TestPersonaWebhookRequiresSignatureWhenConfigured(t *testing.T) {
 	}
 }
 
-const personaWebhookBody = `{"data":{"id":"inq_1","attributes":{"status":"approved"}},"event_type":"inquiry.approved"}`
+const personaWebhookBody = `{"data":{"type":"event","id":"evt_sig","attributes":{"name":"inquiry.approved","payload":{"data":{"type":"inquiry","id":"inq_1","attributes":{"status":"approved"}}}}}}`
 
 func newPersonaWithClock(t *testing.T, secret string, tolerance time.Duration, now time.Time) Provider {
 	t.Helper()

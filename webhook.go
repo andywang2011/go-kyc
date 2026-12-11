@@ -1,6 +1,7 @@
 package kyc
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -27,6 +28,9 @@ var (
 	// ErrWebhookTimestampOutOfTolerance is returned when the signed timestamp is
 	// outside the allowed tolerance window.
 	ErrWebhookTimestampOutOfTolerance = errors.New("kyc webhook timestamp outside tolerance")
+	// ErrWebhookDuplicate is returned when the same event ID is delivered again
+	// inside the webhook tolerance window.
+	ErrWebhookDuplicate = errors.New("kyc webhook duplicate event")
 )
 
 // parsedSignature is the decoded form of a "t=<unix>,v1=<hex>" signature header.
@@ -129,4 +133,11 @@ func verifyTimestampedHMAC(secret, header string, body []byte, tolerance time.Du
 		}
 	}
 	return nil
+}
+
+// WebhookEventStore remembers delivered webhook events. ClaimEvent atomically records
+// eventID for at least ttl and reports whether this is its first delivery (for example a
+// database unique key or Redis SET NX).
+type WebhookEventStore interface {
+	ClaimEvent(ctx context.Context, eventID string, ttl time.Duration) (first bool, err error)
 }

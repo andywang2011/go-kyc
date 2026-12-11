@@ -5,7 +5,7 @@ Identity verification providers for Go (Fake, Aliyun, Stripe Identity, Persona).
 ## Install
 
 ```bash
-go get github.com/andywang2011/go-kyc@v0.1.0
+go get github.com/andywang2011/go-kyc@latest
 ```
 
 ## Quick start

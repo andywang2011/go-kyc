@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -19,6 +20,9 @@ type personaProvider struct {
 	baseURL          string
 	client           HTTPDoer
 	now              func() time.Time
+	mu               sync.Mutex
+	seenEvents       map[string]time.Time
+	eventStore       WebhookEventStore
 }
 
 // NewPersona creates a Persona inquiry provider stub.
@@ -38,6 +42,7 @@ func NewPersona(cfg PersonaConfig) (Provider, error) {
 		baseURL:          cfg.resolvedBaseURL(),
 		client:           client,
 		now:              time.Now,
+		eventStore:       cfg.EventStore,
 	}, nil
 }
 
@@ -151,52 +156,102 @@ func (p *personaProvider) Status(ctx context.Context, externalID string) (Status
 // timestamp tolerance, and then parses the inquiry event. Multiple space-separated
 // signatures (secret rotation) are accepted if any one matches.
 // It returns ErrWebhookUnverifiable when no webhook secret is configured.
-func (p *personaProvider) VerifyWebhook(_ context.Context, headers http.Header, body []byte) (WebhookEvent, error) {
+func (p *personaProvider) VerifyWebhook(ctx context.Context, headers http.Header, body []byte) (WebhookEvent, error) {
 	if err := verifyTimestampedHMAC(p.webhookSecret, headers.Get("Persona-Signature"), body, p.webhookTolerance, p.now()); err != nil {
 		return WebhookEvent{}, fmt.Errorf("persona webhook: %w", err)
 	}
 
-	var payload struct {
+	var envelope struct {
 		Data struct {
 			ID         string `json:"id"`
 			Attributes struct {
-				Status string `json:"status"`
+				Name    string `json:"name"`
+				Payload struct {
+					Data struct {
+						ID         string `json:"id"`
+						Attributes struct {
+							Status string `json:"status"`
+						} `json:"attributes"`
+					} `json:"data"`
+				} `json:"payload"`
 			} `json:"attributes"`
 		} `json:"data"`
 		EventType string `json:"event_type"`
 	}
-	if err := json.Unmarshal(body, &payload); err != nil {
+	if err := json.Unmarshal(body, &envelope); err != nil {
 		return WebhookEvent{}, fmt.Errorf("persona webhook decode: %w", err)
 	}
-	if err := validateExternalID(payload.Data.ID); err != nil {
+	inquiry := envelope.Data.Attributes.Payload.Data
+	if err := validateExternalID(inquiry.ID); err != nil {
 		return WebhookEvent{}, err
 	}
-	st, err := mapPersonaStatus(payload.Data.Attributes.Status)
+	st, err := mapPersonaStatus(inquiry.Attributes.Status)
 	if err != nil {
 		return WebhookEvent{}, err
 	}
-	evType := payload.EventType
+	if err := p.claimEvent(ctx, envelope.Data.ID, p.now()); err != nil {
+		return WebhookEvent{}, err
+	}
+	evType := envelope.Data.Attributes.Name
+	if evType == "" {
+		evType = envelope.EventType
+	}
 	if evType == "" {
 		evType = headers.Get("Persona-Event-Type")
 	}
 	return WebhookEvent{
-		ExternalID: payload.Data.ID,
+		ExternalID: inquiry.ID,
+		EventID:    envelope.Data.ID,
 		Status:     st,
 		EventType:  evType,
 	}, nil
 }
 
+func (p *personaProvider) claimEvent(ctx context.Context, id string, now time.Time) error {
+	if strings.TrimSpace(id) == "" {
+		return fmt.Errorf("persona webhook missing event id")
+	}
+	window := p.webhookTolerance
+	if window <= 0 {
+		window = defaultWebhookTolerance
+	}
+	if p.eventStore != nil {
+		first, err := p.eventStore.ClaimEvent(ctx, id, window)
+		if err != nil {
+			return fmt.Errorf("persona webhook: claim event: %w", err)
+		}
+		if !first {
+			return fmt.Errorf("persona webhook: %w", ErrWebhookDuplicate)
+		}
+		return nil
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.seenEvents == nil {
+		p.seenEvents = make(map[string]time.Time)
+	}
+	for seenID, at := range p.seenEvents {
+		if now.Sub(at) > window {
+			delete(p.seenEvents, seenID)
+		}
+	}
+	if at, ok := p.seenEvents[id]; ok && now.Sub(at) <= window {
+		return fmt.Errorf("persona webhook: %w", ErrWebhookDuplicate)
+	}
+	p.seenEvents[id] = now
+	return nil
+}
+
 func mapPersonaStatus(raw string) (Status, error) {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case "pending", "created", "started", "in_progress":
+	// "completed" means the flow was finished, not that verification passed.
+	case "pending", "created", "started", "in_progress", "completed":
 		return StatusPending, nil
-	case "completed", "approved", "passed":
+	case "approved", "passed":
 		return StatusApproved, nil
 	case "failed", "declined", "rejected", "expired":
 		return StatusRejected, nil
-	case "":
-		return StatusPending, nil
 	default:
-		return StatusPending, nil
+		return "", fmt.Errorf("persona: unknown inquiry status %q", raw)
 	}
 }

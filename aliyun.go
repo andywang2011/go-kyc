@@ -41,11 +41,21 @@ func (p *aliyunRealNameProvider) Start(ctx context.Context, req StartRequest) (S
 	if err := validateStartRequest(req); err != nil {
 		return StartResult{}, err
 	}
+	if strings.TrimSpace(req.CertName) == "" || strings.TrimSpace(req.CertNo) == "" ||
+		strings.TrimSpace(req.MetaInfo) == "" || strings.TrimSpace(req.ProductCode) == "" ||
+		strings.TrimSpace(req.CertType) == "" {
+		return StartResult{}, fmt.Errorf("aliyun start requires cert name, cert no, meta info, product code, and cert type")
+	}
 
 	payload := map[string]string{
 		"SceneId":      p.sceneID,
 		"OuterOrderNo": req.SubjectID,
 		"ReturnUrl":    req.ReturnURL,
+		"ProductCode":  req.ProductCode,
+		"CertType":     req.CertType,
+		"CertName":     req.CertName,
+		"CertNo":       req.CertNo,
+		"MetaInfo":     req.MetaInfo,
 	}
 	if req.Locale != "" {
 		payload["Language"] = req.Locale
@@ -55,7 +65,7 @@ func (p *aliyunRealNameProvider) Start(ctx context.Context, req StartRequest) (S
 		return StartResult{}, fmt.Errorf("aliyun encode request: %w", err)
 	}
 
-	respBody, err := p.doSigned(ctx, aliyunInitVerifyPath, body)
+	respBody, err := p.doSigned(ctx, aliyunInitVerifyPath, "InitFaceVerify", body)
 	if err != nil {
 		return StartResult{}, err
 	}
@@ -93,13 +103,16 @@ func (p *aliyunRealNameProvider) Status(ctx context.Context, externalID string) 
 		return StatusResult{}, err
 	}
 
-	payload := map[string]string{"CertifyId": externalID}
+	payload := map[string]string{
+		"SceneId":   p.sceneID,
+		"CertifyId": externalID,
+	}
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return StatusResult{}, err
 	}
 
-	respBody, err := p.doSigned(ctx, "/api/DescribeFaceVerify", body)
+	respBody, err := p.doSigned(ctx, "/api/DescribeFaceVerify", "DescribeFaceVerify", body)
 	if err != nil {
 		return StatusResult{}, err
 	}
@@ -124,9 +137,9 @@ func (p *aliyunRealNameProvider) Status(ctx context.Context, externalID string) 
 
 	st := StatusPending
 	switch strings.ToLower(parsed.ResultObject.Passed) {
-	case "y", "yes", "true", "1":
+	case "y", "yes", "true", "1", "t":
 		st = StatusApproved
-	case "n", "no", "false", "0":
+	case "n", "no", "false", "0", "f":
 		st = StatusRejected
 	}
 	return StatusResult{ExternalID: externalID, Status: st}, nil
@@ -140,13 +153,15 @@ func (p *aliyunRealNameProvider) VerifyWebhook(_ context.Context, _ http.Header,
 	return WebhookEvent{}, fmt.Errorf("aliyun webhook: %w", ErrWebhookUnverifiable)
 }
 
-func (p *aliyunRealNameProvider) doSigned(ctx context.Context, path string, body []byte) ([]byte, error) {
+func (p *aliyunRealNameProvider) doSigned(ctx context.Context, path, action string, body []byte) ([]byte, error) {
 	reqURL := p.baseURL + path
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, reqURL, bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("aliyun create request: %w", err)
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("x-acs-action", action)
+	httpReq.Header.Set("x-acs-version", aliyunAPIVersion)
 	if err := signACS3(httpReq, body, p.accessKeyID, p.accessKeySecret); err != nil {
 		return nil, err
 	}
