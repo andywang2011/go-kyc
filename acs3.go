@@ -46,8 +46,7 @@ func signACS3(req *http.Request, body []byte, accessKeyID, accessKeySecret strin
 	req.Header.Set("x-acs-date", date)
 	req.Header.Set("x-acs-signature-nonce", nonce)
 	req.Header.Set("x-acs-content-sha256", payloadHex)
-	req.Header.Set("x-acs-accesskey-id", accessKeyID)
-	// Never set x-acs-accesskey-secret.
+	// The AccessKey ID travels in Credential only. Never set x-acs-accesskey-secret.
 
 	signedHeaderNames := []string{"host"}
 	seen := map[string]bool{"host": true}
@@ -106,7 +105,19 @@ func canonicalURI(u *url.URL) string {
 	if u == nil || u.EscapedPath() == "" {
 		return "/"
 	}
-	return u.EscapedPath()
+	segs := strings.Split(u.EscapedPath(), "/")
+	for i, seg := range segs {
+		// Decode first so already-encoded input is not double-encoded.
+		if d, err := url.PathUnescape(seg); err == nil {
+			segs[i] = rfc3986Escape(d)
+		}
+	}
+	return strings.Join(segs, "/")
+}
+
+// rfc3986Escape percent-encodes everything but the unreserved characters.
+func rfc3986Escape(s string) string {
+	return strings.ReplaceAll(url.QueryEscape(s), "+", "%20")
 }
 
 func canonicalQuery(u *url.URL) string {
@@ -128,9 +139,9 @@ func canonicalQuery(u *url.URL) string {
 			if i > 0 || j > 0 {
 				b.WriteByte('&')
 			}
-			b.WriteString(url.QueryEscape(k))
+			b.WriteString(rfc3986Escape(k))
 			b.WriteByte('=')
-			b.WriteString(url.QueryEscape(v))
+			b.WriteString(rfc3986Escape(v))
 		}
 	}
 	return b.String()
