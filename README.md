@@ -32,10 +32,7 @@ fmt.Println(st.Status)
 
 ## Examples
 
-```bash
-cd examples
-go run .
-```
+Runnable, compile-checked examples live in `example_test.go` and render on pkg.go.dev (see `ExampleNewFake`).
 
 ## License
 

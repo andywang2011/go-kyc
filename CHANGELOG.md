@@ -8,6 +8,21 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-12
+
+### Added
+
+- `String` / `GoString` on `AliyunRealNameConfig`, `StripeIdentityConfig` and `PersonaConfig` mask access-key secrets, API keys and webhook secrets in `%v` / `%+v` / `%#v` output.
+
+### Changed
+
+- Aliyun real-name requests are signed by `github.com/andywang2011/go-aliyun/signer` (`SignACS3`) instead of a private copy of the ACS3 code. The signer module has no dependencies of its own; run `go get github.com/andywang2011/go-aliyun/signer@<tag>` once its tag exists.
+- `go` directive raised to 1.27.5; `review_p2_test.go` renamed `stripe_locale_test.go`.
+
+### Removed
+
+- The private ACS3 implementation and its tests (covered by the signer module's known-answer tests), `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md` and the nested `examples` module (`ExampleNewFake` covers it).
+
 ## [0.3.0] - 2026-12-11
 
 ### Fixed

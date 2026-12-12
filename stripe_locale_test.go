@@ -21,7 +21,7 @@ func (s *stripeStub) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 // B36: a locale does not narrow the accepted documents, and vendor bodies stay out of errors.
-func TestB36_StripeLocaleAndErrorBody(t *testing.T) {
+func TestStripeLocaleAndErrorBody(t *testing.T) {
 	stub := &stripeStub{status: 200}
 	p := &stripeIdentityProvider{client: &http.Client{Transport: stub}, baseURL: "http://stripe.test"}
 	req := StartRequest{SubjectID: "1", ReturnURL: "https://a.example/r", Locale: "zh"}

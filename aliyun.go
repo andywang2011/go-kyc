@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"strings"
+
+	"github.com/andywang2011/go-aliyun/signer"
 )
 
 type aliyunRealNameProvider struct {
@@ -162,7 +164,7 @@ func (p *aliyunRealNameProvider) doSigned(ctx context.Context, path, action stri
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("x-acs-action", action)
 	httpReq.Header.Set("x-acs-version", aliyunAPIVersion)
-	if err := signACS3(httpReq, body, p.accessKeyID, p.accessKeySecret); err != nil {
+	if err := signer.SignACS3(httpReq, body, p.accessKeyID, p.accessKeySecret); err != nil {
 		return nil, err
 	}
 	if httpReq.Header.Get("x-acs-accesskey-secret") != "" {
