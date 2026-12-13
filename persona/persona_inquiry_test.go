@@ -1,8 +1,9 @@
-package kyc
+package persona
 
 import (
 	"context"
 	"errors"
+	"github.com/andywang2011/go-kyc"
 	"net/http"
 	"testing"
 	"time"
@@ -24,12 +25,12 @@ func TestPersonaWebhookReadsInquiry(t *testing.T) {
 	if err != nil {
 		t.Fatalf("VerifyWebhook: %v", err)
 	}
-	if ev.ExternalID != "inq_1" || ev.Status != StatusApproved || ev.EventID != "evt_1" {
-		t.Fatalf("parsed ExternalID=%q Status=%q EventID=%q", ev.ExternalID, ev.Status, ev.EventID)
+	if ev.ExternalID != "inq_1" || ev.Status != kyc.StatusApproved || ev.EventID != "evt_1" {
+		t.Fatalf("parsed ExternalID=%q kyc.Status=%q EventID=%q", ev.ExternalID, ev.Status, ev.EventID)
 	}
 
 	_, err = p.VerifyWebhook(context.Background(), h, body)
-	if !errors.Is(err, ErrWebhookDuplicate) {
+	if !errors.Is(err, kyc.ErrWebhookDuplicate) {
 		t.Fatalf("replay err = %v, want ErrWebhookDuplicate", err)
 	}
 }
@@ -43,7 +44,7 @@ func TestPersonaWebhookRejectsUnknownStatus(t *testing.T) {
 		h := http.Header{}
 		h.Set("Persona-Signature", signTimestamped(secret, now.Unix(), body))
 		ev, err := p.VerifyWebhook(context.Background(), h, body)
-		if err == nil || ev.Status == StatusPending {
+		if err == nil || ev.Status == kyc.StatusPending {
 			t.Fatalf("status %q parsed as pending: ev=%+v err=%v", status, ev, err)
 		}
 	}

@@ -1,4 +1,4 @@
-package kyc
+package util
 
 import (
 	"net/http"
@@ -7,6 +7,7 @@ import (
 
 const defaultHTTPTimeout = 10 * time.Second
 
-func defaultHTTPClient() *http.Client {
+// DefaultHTTPClient returns a fresh client with a 10s timeout.
+func DefaultHTTPClient() *http.Client {
 	return &http.Client{Timeout: defaultHTTPTimeout}
 }

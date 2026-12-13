@@ -20,12 +20,13 @@ go doc .
 
 | 入口 | 说明 |
 |---|---|
-| `NewFake(cfg) Provider` | 本地假实现（无 HTTP） |
-| `NewAliyunRealName(cfg) (Provider, error)` | 阿里云实人认证 |
-| `NewStripeIdentity(cfg) (Provider, error)` | Stripe Identity |
-| `NewPersona(cfg) (Provider, error)` | Persona |
+| `NewFake(cfg) Provider`（留在根包） | 本地假实现（无 HTTP） |
+| `aliyun.New(aliyun.Config) (kyc.Provider, error)` | 阿里云实人认证（子包 `aliyun/`） |
+| `stripe.New(stripe.Config) (kyc.Provider, error)` | Stripe Identity（子包 `stripe/`） |
+| `persona.New(persona.Config) (kyc.Provider, error)` | Persona（子包 `persona/`） |
 | `client_iface.go` | `Provider`：`Start` / `Status` / `VerifyWebhook` |
-| `webhook.go` | Webhook 验签与解析（Stripe/Persona HMAC、tolerance） |
+| `webhook.go` | 根包只留 `WebhookEventStore` 与 `ErrWebhook*`；HMAC 验签在 `internal/util`（Stripe/Persona 共用） |
+| `internal/util` | 子包共用：默认 HTTP client、body 截断、校验、HMAC 验签、密钥脱敏 |
 
 边界：**无 ConfigDefault**——各后端独立 `*Config`；HTTP client 可注入；webhook secret 未配置时 `VerifyWebhook` 返回 `ErrWebhookUnverifiable`。
 

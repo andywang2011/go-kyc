@@ -1,10 +1,13 @@
-package kyc
+package persona
 
 import (
 	"context"
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/andywang2011/go-kyc"
+	"github.com/andywang2011/go-kyc/internal/util"
 )
 
 type sharedStore struct {
@@ -32,10 +35,10 @@ func TestS041_WebhookEventStoreIsShared(t *testing.T) {
 	if err := first.claimEvent(ctx, "evt_1", now); err != nil {
 		t.Fatal(err)
 	}
-	if err := second.claimEvent(ctx, "evt_1", now); !errors.Is(err, ErrWebhookDuplicate) {
+	if err := second.claimEvent(ctx, "evt_1", now); !errors.Is(err, kyc.ErrWebhookDuplicate) {
 		t.Fatalf("second replica: %v", err)
 	}
-	if store.seen["evt_1"] != defaultWebhookTolerance {
+	if store.seen["evt_1"] != util.DefaultWebhookTolerance {
 		t.Fatalf("ttl = %v", store.seen["evt_1"])
 	}
 	down := errors.New("store down")

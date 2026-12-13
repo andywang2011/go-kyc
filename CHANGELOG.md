@@ -8,6 +8,14 @@
 
 ## [Unreleased]
 
+### Changed (BREAKING)
+
+- Providers moved into sub-packages so the root package holds only the shared contract (`Provider`, `Status`, request/result types, `HTTPDoer`, `WebhookEventStore`, `ErrWebhook*`) and `NewFake`:
+  - `kyc.NewAliyunRealName(kyc.AliyunRealNameConfig)` -> `aliyun.New(aliyun.Config)`
+  - `kyc.NewStripeIdentity(kyc.StripeIdentityConfig)` -> `stripe.New(stripe.Config)`
+  - `kyc.NewPersona(kyc.PersonaConfig)` -> `persona.New(persona.Config)`
+- Behaviour, error values and `String`/`GoString` masking are unchanged; shared helpers live in `internal/util`.
+
 ## [0.4.1] - 2026-12-12
 
 ## [0.4.0] - 2026-12-12

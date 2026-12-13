@@ -1,10 +1,12 @@
-package kyc
+package persona
 
 import (
 	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/andywang2011/go-kyc"
+	"github.com/andywang2011/go-kyc/internal/util"
 	"io"
 	"net/http"
 	"strings"
@@ -18,21 +20,21 @@ type personaProvider struct {
 	webhookSecret    string
 	webhookTolerance time.Duration
 	baseURL          string
-	client           HTTPDoer
+	client           kyc.HTTPDoer
 	now              func() time.Time
 	mu               sync.Mutex
 	seenEvents       map[string]time.Time
-	eventStore       WebhookEventStore
+	eventStore       kyc.WebhookEventStore
 }
 
-// NewPersona creates a Persona inquiry provider stub.
-func NewPersona(cfg PersonaConfig) (Provider, error) {
+// New creates a Persona inquiry provider stub.
+func New(cfg Config) (kyc.Provider, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
 	client := cfg.HTTPClient
 	if client == nil {
-		client = defaultHTTPClient()
+		client = util.DefaultHTTPClient()
 	}
 	return &personaProvider{
 		apiKey:           cfg.APIKey,
@@ -47,9 +49,9 @@ func NewPersona(cfg PersonaConfig) (Provider, error) {
 }
 
 // Start creates a Persona inquiry.
-func (p *personaProvider) Start(ctx context.Context, req StartRequest) (StartResult, error) {
-	if err := validateStartRequest(req); err != nil {
-		return StartResult{}, err
+func (p *personaProvider) Start(ctx context.Context, req kyc.StartRequest) (kyc.StartResult, error) {
+	if err := util.RequireStart(req.SubjectID, req.ReturnURL); err != nil {
+		return kyc.StartResult{}, err
 	}
 
 	payload := map[string]interface{}{
@@ -67,26 +69,26 @@ func (p *personaProvider) Start(ctx context.Context, req StartRequest) (StartRes
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
-		return StartResult{}, fmt.Errorf("persona encode request: %w", err)
+		return kyc.StartResult{}, fmt.Errorf("persona encode request: %w", err)
 	}
 
-	reqURL := p.baseURL + personaCreateInquiryPath
+	reqURL := p.baseURL + createInquiryPath
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, reqURL, bytes.NewReader(body))
 	if err != nil {
-		return StartResult{}, fmt.Errorf("persona create request: %w", err)
+		return kyc.StartResult{}, fmt.Errorf("persona create request: %w", err)
 	}
 	httpReq.Header.Set("Authorization", "Bearer "+p.apiKey)
 	httpReq.Header.Set("Content-Type", "application/json")
 
 	resp, err := p.client.Do(httpReq)
 	if err != nil {
-		return StartResult{}, fmt.Errorf("persona request: %w", err)
+		return kyc.StartResult{}, fmt.Errorf("persona request: %w", err)
 	}
 	defer resp.Body.Close()
 
 	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return StartResult{}, fmt.Errorf("persona api error: status %d: %s", resp.StatusCode, strings.TrimSpace(string(respBody)))
+		return kyc.StartResult{}, fmt.Errorf("persona api error: status %d: %s", resp.StatusCode, strings.TrimSpace(string(respBody)))
 	}
 
 	var parsed struct {
@@ -98,39 +100,39 @@ func (p *personaProvider) Start(ctx context.Context, req StartRequest) (StartRes
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(respBody, &parsed); err != nil {
-		return StartResult{}, fmt.Errorf("persona decode response: %w", err)
+		return kyc.StartResult{}, fmt.Errorf("persona decode response: %w", err)
 	}
 	if parsed.Data.ID == "" {
-		return StartResult{}, fmt.Errorf("persona missing inquiry id")
+		return kyc.StartResult{}, fmt.Errorf("persona missing inquiry id")
 	}
-	return StartResult{
+	return kyc.StartResult{
 		ExternalID:  parsed.Data.ID,
 		RedirectURL: parsed.Data.Attributes.RedirectURI,
 	}, nil
 }
 
 // Status fetches inquiry status by ID.
-func (p *personaProvider) Status(ctx context.Context, externalID string) (StatusResult, error) {
-	if err := validateExternalID(externalID); err != nil {
-		return StatusResult{}, err
+func (p *personaProvider) Status(ctx context.Context, externalID string) (kyc.StatusResult, error) {
+	if err := util.RequireExternalID(externalID); err != nil {
+		return kyc.StatusResult{}, err
 	}
 
-	reqURL := p.baseURL + personaCreateInquiryPath + "/" + externalID
+	reqURL := p.baseURL + createInquiryPath + "/" + externalID
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, http.NoBody)
 	if err != nil {
-		return StatusResult{}, fmt.Errorf("persona create request: %w", err)
+		return kyc.StatusResult{}, fmt.Errorf("persona create request: %w", err)
 	}
 	httpReq.Header.Set("Authorization", "Bearer "+p.apiKey)
 
 	resp, err := p.client.Do(httpReq)
 	if err != nil {
-		return StatusResult{}, fmt.Errorf("persona request: %w", err)
+		return kyc.StatusResult{}, fmt.Errorf("persona request: %w", err)
 	}
 	defer resp.Body.Close()
 
 	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return StatusResult{}, fmt.Errorf("persona api error: status %d: %s", resp.StatusCode, strings.TrimSpace(string(respBody)))
+		return kyc.StatusResult{}, fmt.Errorf("persona api error: status %d: %s", resp.StatusCode, strings.TrimSpace(string(respBody)))
 	}
 
 	var parsed struct {
@@ -142,13 +144,13 @@ func (p *personaProvider) Status(ctx context.Context, externalID string) (Status
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(respBody, &parsed); err != nil {
-		return StatusResult{}, fmt.Errorf("persona decode response: %w", err)
+		return kyc.StatusResult{}, fmt.Errorf("persona decode response: %w", err)
 	}
 	st, err := mapPersonaStatus(parsed.Data.Attributes.Status)
 	if err != nil {
-		return StatusResult{}, err
+		return kyc.StatusResult{}, err
 	}
-	return StatusResult{ExternalID: parsed.Data.ID, Status: st}, nil
+	return kyc.StatusResult{ExternalID: parsed.Data.ID, Status: st}, nil
 }
 
 // VerifyWebhook verifies the Persona-Signature header (t=<unix>,v1=<hex>) using
@@ -156,9 +158,9 @@ func (p *personaProvider) Status(ctx context.Context, externalID string) (Status
 // timestamp tolerance, and then parses the inquiry event. Multiple space-separated
 // signatures (secret rotation) are accepted if any one matches.
 // It returns ErrWebhookUnverifiable when no webhook secret is configured.
-func (p *personaProvider) VerifyWebhook(ctx context.Context, headers http.Header, body []byte) (WebhookEvent, error) {
-	if err := verifyTimestampedHMAC(p.webhookSecret, headers.Get("Persona-Signature"), body, p.webhookTolerance, p.now()); err != nil {
-		return WebhookEvent{}, fmt.Errorf("persona webhook: %w", err)
+func (p *personaProvider) VerifyWebhook(ctx context.Context, headers http.Header, body []byte) (kyc.WebhookEvent, error) {
+	if err := util.VerifyTimestampedHMAC(p.webhookSecret, headers.Get("Persona-Signature"), body, p.webhookTolerance, p.now()); err != nil {
+		return kyc.WebhookEvent{}, fmt.Errorf("persona webhook: %w", err)
 	}
 
 	var envelope struct {
@@ -179,18 +181,18 @@ func (p *personaProvider) VerifyWebhook(ctx context.Context, headers http.Header
 		EventType string `json:"event_type"`
 	}
 	if err := json.Unmarshal(body, &envelope); err != nil {
-		return WebhookEvent{}, fmt.Errorf("persona webhook decode: %w", err)
+		return kyc.WebhookEvent{}, fmt.Errorf("persona webhook decode: %w", err)
 	}
 	inquiry := envelope.Data.Attributes.Payload.Data
-	if err := validateExternalID(inquiry.ID); err != nil {
-		return WebhookEvent{}, err
+	if err := util.RequireExternalID(inquiry.ID); err != nil {
+		return kyc.WebhookEvent{}, err
 	}
 	st, err := mapPersonaStatus(inquiry.Attributes.Status)
 	if err != nil {
-		return WebhookEvent{}, err
+		return kyc.WebhookEvent{}, err
 	}
 	if err := p.claimEvent(ctx, envelope.Data.ID, p.now()); err != nil {
-		return WebhookEvent{}, err
+		return kyc.WebhookEvent{}, err
 	}
 	evType := envelope.Data.Attributes.Name
 	if evType == "" {
@@ -199,7 +201,7 @@ func (p *personaProvider) VerifyWebhook(ctx context.Context, headers http.Header
 	if evType == "" {
 		evType = headers.Get("Persona-Event-Type")
 	}
-	return WebhookEvent{
+	return kyc.WebhookEvent{
 		ExternalID: inquiry.ID,
 		EventID:    envelope.Data.ID,
 		Status:     st,
@@ -213,7 +215,7 @@ func (p *personaProvider) claimEvent(ctx context.Context, id string, now time.Ti
 	}
 	window := p.webhookTolerance
 	if window <= 0 {
-		window = defaultWebhookTolerance
+		window = util.DefaultWebhookTolerance
 	}
 	if p.eventStore != nil {
 		first, err := p.eventStore.ClaimEvent(ctx, id, window)
@@ -221,7 +223,7 @@ func (p *personaProvider) claimEvent(ctx context.Context, id string, now time.Ti
 			return fmt.Errorf("persona webhook: claim event: %w", err)
 		}
 		if !first {
-			return fmt.Errorf("persona webhook: %w", ErrWebhookDuplicate)
+			return fmt.Errorf("persona webhook: %w", kyc.ErrWebhookDuplicate)
 		}
 		return nil
 	}
@@ -236,21 +238,21 @@ func (p *personaProvider) claimEvent(ctx context.Context, id string, now time.Ti
 		}
 	}
 	if at, ok := p.seenEvents[id]; ok && now.Sub(at) <= window {
-		return fmt.Errorf("persona webhook: %w", ErrWebhookDuplicate)
+		return fmt.Errorf("persona webhook: %w", kyc.ErrWebhookDuplicate)
 	}
 	p.seenEvents[id] = now
 	return nil
 }
 
-func mapPersonaStatus(raw string) (Status, error) {
+func mapPersonaStatus(raw string) (kyc.Status, error) {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	// "completed" means the flow was finished, not that verification passed.
 	case "pending", "created", "started", "in_progress", "completed":
-		return StatusPending, nil
+		return kyc.StatusPending, nil
 	case "approved", "passed":
-		return StatusApproved, nil
+		return kyc.StatusApproved, nil
 	case "failed", "declined", "rejected", "expired":
-		return StatusRejected, nil
+		return kyc.StatusRejected, nil
 	default:
 		return "", fmt.Errorf("persona: unknown inquiry status %q", raw)
 	}

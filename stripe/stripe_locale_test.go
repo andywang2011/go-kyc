@@ -1,7 +1,8 @@
-package kyc
+package stripe
 
 import (
 	"context"
+	"github.com/andywang2011/go-kyc"
 	"io"
 	"net/http"
 	"net/url"
@@ -24,7 +25,7 @@ func (s *stripeStub) RoundTrip(r *http.Request) (*http.Response, error) {
 func TestStripeLocaleAndErrorBody(t *testing.T) {
 	stub := &stripeStub{status: 200}
 	p := &stripeIdentityProvider{client: &http.Client{Transport: stub}, baseURL: "http://stripe.test"}
-	req := StartRequest{SubjectID: "1", ReturnURL: "https://a.example/r", Locale: "zh"}
+	req := kyc.StartRequest{SubjectID: "1", ReturnURL: "https://a.example/r", Locale: "zh"}
 	if _, err := p.Start(context.Background(), req); err != nil {
 		t.Fatal(err)
 	}

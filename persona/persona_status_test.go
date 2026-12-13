@@ -1,14 +1,17 @@
-package kyc
+package persona
 
-import "testing"
+import (
+	"github.com/andywang2011/go-kyc"
+	"testing"
+)
 
 // "completed" only means the member finished the flow; the verdict comes later.
 func TestMapPersonaStatus_CompletedIsNotApproved(t *testing.T) {
-	cases := map[string]Status{
-		"completed": StatusPending,
-		"approved":  StatusApproved,
-		"passed":    StatusApproved,
-		"declined":  StatusRejected,
+	cases := map[string]kyc.Status{
+		"completed": kyc.StatusPending,
+		"approved":  kyc.StatusApproved,
+		"passed":    kyc.StatusApproved,
+		"declined":  kyc.StatusRejected,
 	}
 	for raw, want := range cases {
 		got, err := mapPersonaStatus(raw)

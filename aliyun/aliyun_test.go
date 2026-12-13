@@ -1,9 +1,10 @@
-package kyc
+package aliyun
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/andywang2011/go-kyc"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,7 +13,7 @@ import (
 )
 
 func TestNewAliyunRealNameInvalidConfig(t *testing.T) {
-	_, err := NewAliyunRealName(AliyunRealNameConfig{})
+	_, err := New(Config{})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -27,7 +28,7 @@ func TestAliyunStartAndStatus(t *testing.T) {
 			t.Errorf("Authorization = %q", r.Header.Get("Authorization"))
 		}
 		switch r.URL.Path {
-		case aliyunInitVerifyPath:
+		case initVerifyPath:
 			var body map[string]string
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			if body["SceneId"] != "scene-1" {
@@ -42,7 +43,7 @@ func TestAliyunStartAndStatus(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	p, err := NewAliyunRealName(AliyunRealNameConfig{
+	p, err := New(Config{
 		AccessKeyID: "id", AccessKeySecret: "secret", SceneID: "scene-1",
 		BaseURL: srv.URL, HTTPClient: srv.Client(),
 	})
@@ -50,7 +51,7 @@ func TestAliyunStartAndStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	start, err := p.Start(context.Background(), StartRequest{
+	start, err := p.Start(context.Background(), kyc.StartRequest{
 		SubjectID: "sub", ReturnURL: "https://return",
 		CertName: "\u5f20\u4e09", CertNo: "110101199001011234", MetaInfo: `{"zimVer":"3.0.0"}`,
 		ProductCode: "ID_PRO", CertType: "IDENTITY_CARD",
@@ -63,13 +64,13 @@ func TestAliyunStartAndStatus(t *testing.T) {
 	}
 
 	st, err := p.Status(context.Background(), "cert-1")
-	if err != nil || st.Status != StatusApproved {
+	if err != nil || st.Status != kyc.StatusApproved {
 		t.Fatalf("Status() = %+v, %v", st, err)
 	}
 }
 
 func TestAliyunWebhook(t *testing.T) {
-	p, err := NewAliyunRealName(AliyunRealNameConfig{AccessKeyID: "a", AccessKeySecret: "b", SceneID: "c"})
+	p, err := New(Config{AccessKeyID: "a", AccessKeySecret: "b", SceneID: "c"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,10 +78,10 @@ func TestAliyunWebhook(t *testing.T) {
 	h.Set("Authorization", "anything")
 	for _, headers := range []http.Header{nil, h} {
 		ev, err := p.VerifyWebhook(context.Background(), headers, []byte(`{"CertifyId":"x","Passed":"y","EventType":"verify"}`))
-		if !errors.Is(err, ErrWebhookUnverifiable) {
+		if !errors.Is(err, kyc.ErrWebhookUnverifiable) {
 			t.Fatalf("VerifyWebhook() err = %v, want ErrWebhookUnverifiable", err)
 		}
-		if ev != (WebhookEvent{}) {
+		if ev != (kyc.WebhookEvent{}) {
 			t.Fatalf("event must be empty, got %+v", ev)
 		}
 	}
@@ -93,11 +94,11 @@ func TestAliyunStartHTTPError(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	p, _ := NewAliyunRealName(AliyunRealNameConfig{
+	p, _ := New(Config{
 		AccessKeyID: "a", AccessKeySecret: "b", SceneID: "c",
 		BaseURL: srv.URL, HTTPClient: srv.Client(),
 	})
-	_, err := p.Start(context.Background(), StartRequest{
+	_, err := p.Start(context.Background(), kyc.StartRequest{
 		SubjectID: "s", ReturnURL: "https://r",
 		CertName: "\u5f20\u4e09", CertNo: "110101199001011234", MetaInfo: `{"zimVer":"3.0.0"}`,
 		ProductCode: "ID_PRO", CertType: "IDENTITY_CARD",

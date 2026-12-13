@@ -3,6 +3,8 @@ package kyc
 import (
 	"errors"
 	"strings"
+
+	"github.com/andywang2011/go-kyc/internal/util"
 )
 
 // Status is the verification outcome for a KYC session.
@@ -67,21 +69,10 @@ type WebhookEvent struct {
 }
 
 func validateStartRequest(req StartRequest) error {
-	if strings.TrimSpace(req.SubjectID) == "" {
-		return errors.New("kyc subject id is not set")
-	}
-	if strings.TrimSpace(req.ReturnURL) == "" {
-		return errors.New("kyc return url is not set")
-	}
-	return nil
+	return util.RequireStart(req.SubjectID, req.ReturnURL)
 }
 
-func validateExternalID(id string) error {
-	if strings.TrimSpace(id) == "" {
-		return errors.New("kyc external id is not set")
-	}
-	return nil
-}
+func validateExternalID(id string) error { return util.RequireExternalID(id) }
 
 func parseStatus(s string) (Status, error) {
 	switch Status(strings.ToLower(strings.TrimSpace(s))) {

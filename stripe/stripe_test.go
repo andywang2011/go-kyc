@@ -1,4 +1,4 @@
-package kyc
+package stripe
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/andywang2011/go-kyc"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -16,7 +17,7 @@ import (
 )
 
 func TestNewStripeIdentityInvalidConfig(t *testing.T) {
-	_, err := NewStripeIdentity(StripeIdentityConfig{})
+	_, err := New(Config{})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -25,12 +26,12 @@ func TestNewStripeIdentityInvalidConfig(t *testing.T) {
 func TestStripeStartStatusWebhook(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.Method == http.MethodPost && r.URL.Path == stripeCreateSessionPath:
+		case r.Method == http.MethodPost && r.URL.Path == createSessionPath:
 			if !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer sk_") {
 				t.Errorf("auth = %q", r.Header.Get("Authorization"))
 			}
 			_, _ = io.WriteString(w, `{"id":"vs_123","url":"https://stripe.test/verify","status":"requires_input"}`)
-		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, stripeCreateSessionPath+"/"):
+		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, createSessionPath+"/"):
 			_, _ = io.WriteString(w, `{"id":"vs_123","status":"verified"}`)
 		default:
 			t.Errorf("%s %s", r.Method, r.URL.Path)
@@ -38,7 +39,7 @@ func TestStripeStartStatusWebhook(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	p, err := NewStripeIdentity(StripeIdentityConfig{
+	p, err := New(Config{
 		SecretKey:     "sk_test",
 		WebhookSecret: "whsec_test",
 		BaseURL:       srv.URL,
@@ -48,7 +49,7 @@ func TestStripeStartStatusWebhook(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	start, err := p.Start(context.Background(), StartRequest{SubjectID: "u1", ReturnURL: "https://cb"})
+	start, err := p.Start(context.Background(), kyc.StartRequest{SubjectID: "u1", ReturnURL: "https://cb"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +58,7 @@ func TestStripeStartStatusWebhook(t *testing.T) {
 	}
 
 	st, err := p.Status(context.Background(), "vs_123")
-	if err != nil || st.Status != StatusApproved {
+	if err != nil || st.Status != kyc.StatusApproved {
 		t.Fatalf("Status() = %+v, %v", st, err)
 	}
 
@@ -65,13 +66,13 @@ func TestStripeStartStatusWebhook(t *testing.T) {
 	h := http.Header{}
 	h.Set("Stripe-Signature", signTimestamped("whsec_test", time.Now().Unix(), webhookBody))
 	ev, err := p.VerifyWebhook(context.Background(), h, webhookBody)
-	if err != nil || ev.Status != StatusApproved {
+	if err != nil || ev.Status != kyc.StatusApproved {
 		t.Fatalf("VerifyWebhook() = %+v, %v", ev, err)
 	}
 }
 
 func TestStripeWebhookMissingSignature(t *testing.T) {
-	p, _ := NewStripeIdentity(StripeIdentityConfig{SecretKey: "sk", WebhookSecret: "whsec"})
+	p, _ := New(Config{SecretKey: "sk", WebhookSecret: "whsec"})
 	_, err := p.VerifyWebhook(context.Background(), http.Header{}, []byte(`{}`))
 	if err == nil {
 		t.Fatal("expected signature error")
@@ -86,9 +87,9 @@ func signTimestamped(secret string, ts int64, body []byte) string {
 	return fmt.Sprintf("t=%d,v1=%s", ts, hex.EncodeToString(mac.Sum(nil)))
 }
 
-func newStripeWithClock(t *testing.T, secret string, tolerance time.Duration, now time.Time) Provider {
+func newStripeWithClock(t *testing.T, secret string, tolerance time.Duration, now time.Time) kyc.Provider {
 	t.Helper()
-	p, err := NewStripeIdentity(StripeIdentityConfig{SecretKey: "sk", WebhookSecret: secret, WebhookTolerance: tolerance})
+	p, err := New(Config{SecretKey: "sk", WebhookSecret: secret, WebhookTolerance: tolerance})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,20 +118,20 @@ func TestStripeWebhookSignatures(t *testing.T) {
 		{name: "valid with rotated extra v1", secret: "whsec", header: valid + ",v1=deadbeef"},
 		{name: "valid within tolerance", secret: "whsec", header: signTimestamped("whsec", now.Unix()-299, body)},
 		{name: "valid old timestamp, tolerance disabled", secret: "whsec", tolerance: -1, header: signTimestamped("whsec", now.Unix()-86400, body)},
-		{name: "missing header", secret: "whsec", header: "", wantErr: ErrWebhookSignatureMissing},
-		{name: "blank header", secret: "whsec", header: "   ", wantErr: ErrWebhookSignatureMissing},
-		{name: "forged with wrong secret", secret: "whsec", header: other, wantErr: ErrWebhookSignatureInvalid},
-		{name: "forged body mismatch", secret: "whsec", header: tampered, wantErr: ErrWebhookSignatureInvalid},
-		{name: "forged arbitrary v1", secret: "whsec", header: "t=1,v1=abc", wantErr: ErrWebhookSignatureInvalid},
-		{name: "non-hex v1", secret: "whsec", header: fmt.Sprintf("t=%d,v1=zzzz", now.Unix()), wantErr: ErrWebhookSignatureInvalid},
-		{name: "missing timestamp", secret: "whsec", header: "v1=" + goodMAC, wantErr: ErrWebhookSignatureInvalid},
-		{name: "missing v1", secret: "whsec", header: fmt.Sprintf("t=%d", now.Unix()), wantErr: ErrWebhookSignatureInvalid},
-		{name: "bad timestamp", secret: "whsec", header: "t=abc,v1=" + goodMAC, wantErr: ErrWebhookSignatureInvalid},
-		{name: "timestamp spoofed after signing", secret: "whsec", header: fmt.Sprintf("t=%d,v1=%s", now.Unix()+1, goodMAC), wantErr: ErrWebhookSignatureInvalid},
-		{name: "stale timestamp", secret: "whsec", header: signTimestamped("whsec", now.Unix()-301, body), wantErr: ErrWebhookTimestampOutOfTolerance},
-		{name: "future timestamp", secret: "whsec", header: signTimestamped("whsec", now.Unix()+301, body), wantErr: ErrWebhookTimestampOutOfTolerance},
-		{name: "custom tolerance exceeded", secret: "whsec", tolerance: time.Second, header: signTimestamped("whsec", now.Unix()-2, body), wantErr: ErrWebhookTimestampOutOfTolerance},
-		{name: "no secret configured", secret: "", header: valid, wantErr: ErrWebhookUnverifiable},
+		{name: "missing header", secret: "whsec", header: "", wantErr: kyc.ErrWebhookSignatureMissing},
+		{name: "blank header", secret: "whsec", header: "   ", wantErr: kyc.ErrWebhookSignatureMissing},
+		{name: "forged with wrong secret", secret: "whsec", header: other, wantErr: kyc.ErrWebhookSignatureInvalid},
+		{name: "forged body mismatch", secret: "whsec", header: tampered, wantErr: kyc.ErrWebhookSignatureInvalid},
+		{name: "forged arbitrary v1", secret: "whsec", header: "t=1,v1=abc", wantErr: kyc.ErrWebhookSignatureInvalid},
+		{name: "non-hex v1", secret: "whsec", header: fmt.Sprintf("t=%d,v1=zzzz", now.Unix()), wantErr: kyc.ErrWebhookSignatureInvalid},
+		{name: "missing timestamp", secret: "whsec", header: "v1=" + goodMAC, wantErr: kyc.ErrWebhookSignatureInvalid},
+		{name: "missing v1", secret: "whsec", header: fmt.Sprintf("t=%d", now.Unix()), wantErr: kyc.ErrWebhookSignatureInvalid},
+		{name: "bad timestamp", secret: "whsec", header: "t=abc,v1=" + goodMAC, wantErr: kyc.ErrWebhookSignatureInvalid},
+		{name: "timestamp spoofed after signing", secret: "whsec", header: fmt.Sprintf("t=%d,v1=%s", now.Unix()+1, goodMAC), wantErr: kyc.ErrWebhookSignatureInvalid},
+		{name: "stale timestamp", secret: "whsec", header: signTimestamped("whsec", now.Unix()-301, body), wantErr: kyc.ErrWebhookTimestampOutOfTolerance},
+		{name: "future timestamp", secret: "whsec", header: signTimestamped("whsec", now.Unix()+301, body), wantErr: kyc.ErrWebhookTimestampOutOfTolerance},
+		{name: "custom tolerance exceeded", secret: "whsec", tolerance: time.Second, header: signTimestamped("whsec", now.Unix()-2, body), wantErr: kyc.ErrWebhookTimestampOutOfTolerance},
+		{name: "no secret configured", secret: "", header: valid, wantErr: kyc.ErrWebhookUnverifiable},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -144,7 +145,7 @@ func TestStripeWebhookSignatures(t *testing.T) {
 				if !errors.Is(err, tt.wantErr) {
 					t.Fatalf("err = %v, want %v", err, tt.wantErr)
 				}
-				if ev != (WebhookEvent{}) {
+				if ev != (kyc.WebhookEvent{}) {
 					t.Fatalf("event must be empty on error, got %+v", ev)
 				}
 				return
@@ -152,7 +153,7 @@ func TestStripeWebhookSignatures(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if ev.ExternalID != "vs_1" || ev.Status != StatusApproved {
+			if ev.ExternalID != "vs_1" || ev.Status != kyc.StatusApproved {
 				t.Fatalf("event = %+v", ev)
 			}
 		})

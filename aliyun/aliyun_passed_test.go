@@ -1,8 +1,9 @@
-package kyc
+package aliyun
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/andywang2011/go-kyc"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -20,10 +21,10 @@ const (
 func TestAliyunPassedTF(t *testing.T) {
 	for _, tc := range []struct {
 		body string
-		want Status
+		want kyc.Status
 	}{
-		{recordedDescribeFaceVerifyT, StatusApproved},
-		{recordedDescribeFaceVerifyF, StatusRejected},
+		{recordedDescribeFaceVerifyT, kyc.StatusApproved},
+		{recordedDescribeFaceVerifyF, kyc.StatusRejected},
 	} {
 		var action, version, auth string
 		var payload map[string]string
@@ -36,7 +37,7 @@ func TestAliyunPassedTF(t *testing.T) {
 		}))
 		t.Cleanup(srv.Close)
 
-		p, err := NewAliyunRealName(AliyunRealNameConfig{
+		p, err := New(Config{
 			AccessKeyID: "id", AccessKeySecret: "sk", SceneID: "scene-1",
 			BaseURL: srv.URL, HTTPClient: srv.Client(),
 		})
@@ -64,14 +65,14 @@ func TestAliyunStartRequiresIdentityFields(t *testing.T) {
 		_, _ = io.WriteString(w, `{"Code":"200","ResultObject":{"CertifyId":"cert-1","CertifyUrl":"https://verify"}}`)
 	}))
 	t.Cleanup(srv.Close)
-	p, err := NewAliyunRealName(AliyunRealNameConfig{
+	p, err := New(Config{
 		AccessKeyID: "id", AccessKeySecret: "sk", SceneID: "scene-1",
 		BaseURL: srv.URL, HTTPClient: srv.Client(),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = p.Start(context.Background(), StartRequest{SubjectID: "sub", ReturnURL: "https://return"})
+	_, err = p.Start(context.Background(), kyc.StartRequest{SubjectID: "sub", ReturnURL: "https://return"})
 	if err == nil {
 		t.Fatal("Start without cert name, cert no, and meta info succeeded")
 	}
@@ -85,14 +86,14 @@ func TestAliyunStartRequiresIdentityFields(t *testing.T) {
 		_, _ = io.WriteString(w, `{"Code":"200","ResultObject":{"CertifyId":"cert-9","CertifyUrl":"https://verify"}}`)
 	}))
 	t.Cleanup(srv2.Close)
-	p2, err := NewAliyunRealName(AliyunRealNameConfig{
+	p2, err := New(Config{
 		AccessKeyID: "id", AccessKeySecret: "sk", SceneID: "scene-1",
 		BaseURL: srv2.URL, HTTPClient: srv2.Client(),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	start, err := p2.Start(context.Background(), StartRequest{
+	start, err := p2.Start(context.Background(), kyc.StartRequest{
 		SubjectID:   "sub",
 		ReturnURL:   "https://return",
 		CertName:    "\u5f20\u4e09",
