@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-13
+
 ### Changed (BREAKING)
 
 - Providers moved into sub-packages so the root package holds only the shared contract (`Provider`, `Status`, request/result types, `HTTPDoer`, `WebhookEventStore`, `ErrWebhook*`) and `NewFake`:
