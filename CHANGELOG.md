@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-14
+
 ### Changed (behaviour)
 
 - A negative `WebhookTolerance` is now invalid (`Validate` error) instead of disabling the timestamp check: a signed webhook without a freshness window can be replayed forever.
