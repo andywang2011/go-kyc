@@ -1,8 +1,9 @@
 package persona
 
 import (
-	"github.com/andywang2011/go-kyc"
 	"testing"
+
+	"github.com/andywang2011/go-kyc"
 )
 
 // "completed" only means the member finished the flow; the verdict comes later.

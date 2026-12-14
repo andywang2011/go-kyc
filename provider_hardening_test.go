@@ -67,7 +67,7 @@ func TestPersonaStatusEscapesTheID(t *testing.T) {
 	var path string
 	p, _ := persona.New(persona.Config{APIKey: "k", TemplateID: "t", HTTPClient: doerFunc(func(r *http.Request) (*http.Response, error) {
 		path = r.URL.EscapedPath()
-		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"data":{"id":"x","attributes":{"status":"pending"}}}`)), Header: http.Header{}}, nil
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"data":{"id":"x","attributes":{"status":"pending"}}}`)), Header: http.Header{}}, nil
 	})})
 	if _, err := p.Status(context.Background(), "../../accounts"); err != nil {
 		t.Fatal(err)
@@ -101,6 +101,17 @@ func TestConfigsNeverLogSecrets(t *testing.T) {
 	for _, s := range []string{"sk-secret", "wh-secret", "pk-secret", "pw-secret"} {
 		if strings.Contains(js.String(), s) {
 			t.Fatalf("%s leaked: %s", s, js.String())
+		}
+	}
+}
+
+func TestStartRequestNeverPrintsIdentityData(t *testing.T) {
+	r := kyc.StartRequest{SubjectID: "u1", ReturnURL: "https://a.example/r", CertName: "Zhang San", CertNo: "110101199001011234", MetaInfo: "device-blob"}
+	for _, out := range []string{r.String(), fmt.Sprintf("%v", r), fmt.Sprintf("%+v", &r), fmt.Sprintf("%#v", r)} {
+		for _, secret := range []string{"Zhang San", "110101199001011234", "device-blob"} {
+			if strings.Contains(out, secret) {
+				t.Fatalf("%q leaked in %s", secret, out)
+			}
 		}
 	}
 }

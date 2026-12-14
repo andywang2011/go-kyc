@@ -1,3 +1,4 @@
+// Package stripe implements kyc.Provider on Stripe Identity verification sessions.
 package stripe
 
 import (
@@ -25,10 +26,13 @@ type Config struct {
 	// Start/Status, but VerifyWebhook returns ErrWebhookUnverifiable when it is empty.
 	WebhookSecret string
 	// WebhookTolerance is the maximum age or clock skew of a signed webhook timestamp.
-	// Zero uses the default of 5 minutes; a negative value disables the timestamp check.
+	// Zero uses the default of 5 minutes; a negative value is invalid.
 	WebhookTolerance time.Duration
 	// BaseURL overrides the Stripe API base URL (for httptest).
 	BaseURL string
+	// EventStore de-duplicates webhook events across processes. Nil de-duplicates in
+	// this process only, which is not enough behind a load balancer.
+	EventStore kyc.WebhookEventStore
 	// HTTPClient is the HTTP client used for requests; nil uses a client with a 10s timeout.
 	HTTPClient kyc.HTTPDoer
 }
@@ -37,6 +41,9 @@ type Config struct {
 func (c Config) Validate() error {
 	if strings.TrimSpace(c.SecretKey) == "" {
 		return errors.New("stripe secret key is not set")
+	}
+	if c.WebhookTolerance < 0 {
+		return errors.New("webhook tolerance must not be negative: a signed webhook without a freshness window can be replayed")
 	}
 	if err := util.RequireSecureBaseURL(c.BaseURL); err != nil {
 		return fmt.Errorf("%s: %w", "stripe", err)

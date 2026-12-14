@@ -21,3 +21,9 @@ func TestConfigValidate(t *testing.T) {
 		t.Fatal("empty config must fail")
 	}
 }
+
+func TestNegativeWebhookToleranceIsInvalid(t *testing.T) {
+	if err := (Config{SecretKey: "sk", WebhookTolerance: -1}).Validate(); err == nil {
+		t.Fatal("a negative tolerance would disable replay protection")
+	}
+}

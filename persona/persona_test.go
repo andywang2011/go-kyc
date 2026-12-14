@@ -4,13 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/andywang2011/go-kyc"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/andywang2011/go-kyc"
 )
 
 func TestNewPersonaInvalidConfig(t *testing.T) {
@@ -104,7 +105,6 @@ func TestPersonaWebhookSignatures(t *testing.T) {
 	}{
 		{name: "valid", secret: "whsec", header: valid},
 		{name: "valid rotated signatures", secret: "whsec", header: rotated},
-		{name: "valid, tolerance disabled", secret: "whsec", tolerance: -1, header: signTimestamped("whsec", now.Unix()-86400, body)},
 		{name: "missing header", secret: "whsec", header: "", wantErr: kyc.ErrWebhookSignatureMissing},
 		{name: "forged wrong secret", secret: "whsec", header: signTimestamped("evil", now.Unix(), body), wantErr: kyc.ErrWebhookSignatureInvalid},
 		{name: "forged body mismatch", secret: "whsec", header: signTimestamped("whsec", now.Unix(), []byte(`{}`)), wantErr: kyc.ErrWebhookSignatureInvalid},

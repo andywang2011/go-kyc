@@ -29,8 +29,8 @@ func (s *sharedStore) ClaimEvent(_ context.Context, id string, ttl time.Duration
 // S-041: replicas share webhook de-duplication through an injected store.
 func TestS041_WebhookEventStoreIsShared(t *testing.T) {
 	store := &sharedStore{seen: map[string]time.Duration{}}
-	first := &personaProvider{eventStore: store}
-	second := &personaProvider{eventStore: store}
+	first := &personaProvider{events: util.Deduper{Store: store}}
+	second := &personaProvider{events: util.Deduper{Store: store}}
 	ctx, now := context.Background(), time.Now()
 	if err := first.claimEvent(ctx, "evt_1", now); err != nil {
 		t.Fatal(err)
@@ -42,7 +42,7 @@ func TestS041_WebhookEventStoreIsShared(t *testing.T) {
 		t.Fatalf("ttl = %v", store.seen["evt_1"])
 	}
 	down := errors.New("store down")
-	failing := &personaProvider{eventStore: &sharedStore{err: down}}
+	failing := &personaProvider{events: util.Deduper{Store: &sharedStore{err: down}}}
 	if err := failing.claimEvent(ctx, "evt_2", now); !errors.Is(err, down) {
 		t.Fatalf("store error must be returned: %v", err)
 	}

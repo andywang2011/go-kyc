@@ -2,6 +2,8 @@ package kyc
 
 import (
 	"errors"
+	"fmt"
+	"log/slog"
 	"strings"
 
 	"github.com/andywang2011/go-kyc/internal/util"
@@ -38,6 +40,20 @@ type StartRequest struct {
 	// CertType is the identity document type, for example IDENTITY_CARD.
 	CertType string
 }
+
+// String masks the identity fields, so logging a request (%v, %+v, %#v or slog)
+// never prints a legal name, a document number or the device payload.
+func (r StartRequest) String() string {
+	return fmt.Sprintf("kyc.StartRequest{SubjectID:%q ReturnURL:%q Locale:%q CertName:%q CertNo:%q MetaInfo:%q ProductCode:%q CertType:%q}",
+		r.SubjectID, r.ReturnURL, r.Locale, util.MaskSecret(r.CertName), util.MaskSecret(r.CertNo),
+		util.MaskSecret(r.MetaInfo), r.ProductCode, r.CertType)
+}
+
+// GoString keeps %#v from leaking identity data.
+func (r StartRequest) GoString() string { return r.String() }
+
+// LogValue implements slog.LogValuer.
+func (r StartRequest) LogValue() slog.Value { return slog.StringValue(r.String()) }
 
 // StartResult holds provider-side identifiers after starting verification.
 type StartResult struct {

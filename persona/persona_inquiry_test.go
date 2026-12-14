@@ -3,10 +3,11 @@ package persona
 import (
 	"context"
 	"errors"
-	"github.com/andywang2011/go-kyc"
 	"net/http"
 	"testing"
 	"time"
+
+	"github.com/andywang2011/go-kyc"
 )
 
 func personaInquiryBody(eventID, inquiryID, status string) []byte {

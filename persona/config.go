@@ -1,3 +1,4 @@
+// Package persona implements kyc.Provider on Persona inquiries.
 package persona
 
 import (
@@ -27,7 +28,7 @@ type Config struct {
 	// ErrWebhookUnverifiable when it is empty.
 	WebhookSecret string
 	// WebhookTolerance is the maximum age or clock skew of a signed webhook timestamp.
-	// Zero uses the default of 5 minutes; a negative value disables the timestamp check.
+	// Zero uses the default of 5 minutes; a negative value is invalid.
 	WebhookTolerance time.Duration
 	// BaseURL overrides the Persona API base URL (for httptest).
 	BaseURL string
@@ -45,6 +46,9 @@ func (c Config) Validate() error {
 	}
 	if strings.TrimSpace(c.TemplateID) == "" {
 		return errors.New("persona template id is not set")
+	}
+	if c.WebhookTolerance < 0 {
+		return errors.New("webhook tolerance must not be negative: a signed webhook without a freshness window can be replayed")
 	}
 	if err := util.RequireSecureBaseURL(c.BaseURL); err != nil {
 		return fmt.Errorf("%s: %w", "persona", err)

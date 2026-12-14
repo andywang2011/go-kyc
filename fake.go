@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -24,6 +25,9 @@ type fakeProvider struct {
 }
 
 // NewFake creates an in-memory KYC provider for tests and local development.
+//
+// It is NOT safe for production: VerifyWebhook trusts the body without any
+// signature, so anyone who can reach the webhook endpoint could approve a session.
 func NewFake(cfg FakeConfig) Provider {
 	base := strings.TrimRight(cfg.BaseRedirectURL, "/")
 	if base == "" {
@@ -46,7 +50,7 @@ func (p *fakeProvider) Start(_ context.Context, req StartRequest) (StartResult, 
 	p.mu.Unlock()
 	return StartResult{
 		ExternalID:  id,
-		RedirectURL: p.baseURL + "/verify/" + id + "?return=" + req.ReturnURL,
+		RedirectURL: p.baseURL + "/verify/" + id + "?return=" + url.QueryEscape(req.ReturnURL),
 	}, nil
 }
 

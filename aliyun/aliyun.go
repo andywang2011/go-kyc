@@ -1,3 +1,4 @@
+// Package aliyun implements kyc.Provider on Alibaba Cloud real-name verification (Cloudauth).
 package aliyun
 
 import (
@@ -5,11 +6,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/andywang2011/go-kyc"
-	"github.com/andywang2011/go-kyc/internal/util"
-	"io"
 	"net/http"
 	"strings"
+
+	"github.com/andywang2011/go-kyc"
+	"github.com/andywang2011/go-kyc/internal/util"
 
 	"github.com/andywang2011/go-alibaba/aliyun/signer"
 )
@@ -90,10 +91,13 @@ func (p *aliyunRealNameProvider) Start(ctx context.Context, req kyc.StartRequest
 		if msg == "" {
 			msg = "aliyun start failed"
 		}
-		return kyc.StartResult{}, fmt.Errorf("aliyun start failed: code=%s msg=%s", parsed.Code, msg)
+		return kyc.StartResult{}, fmt.Errorf("aliyun start failed: code=%s msg=%s", parsed.Code, util.TruncateBody([]byte(msg)))
 	}
 	if parsed.ResultObject.CertifyID == "" {
 		return kyc.StartResult{}, fmt.Errorf("aliyun missing certify id")
+	}
+	if err := util.RequireProviderURL(parsed.ResultObject.CertifyUrl); err != nil {
+		return kyc.StartResult{}, err
 	}
 	return kyc.StartResult{
 		ExternalID:  parsed.ResultObject.CertifyID,
@@ -136,7 +140,7 @@ func (p *aliyunRealNameProvider) Status(ctx context.Context, externalID string) 
 		if msg == "" {
 			msg = "aliyun status failed"
 		}
-		return kyc.StatusResult{}, fmt.Errorf("aliyun status failed: code=%s msg=%s", parsed.Code, msg)
+		return kyc.StatusResult{}, fmt.Errorf("aliyun status failed: code=%s msg=%s", parsed.Code, util.TruncateBody([]byte(msg)))
 	}
 
 	st := kyc.StatusPending
@@ -179,9 +183,12 @@ func (p *aliyunRealNameProvider) doSigned(ctx context.Context, path, action stri
 	}
 	defer resp.Body.Close()
 
-	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("aliyun api error: status %d: %s", resp.StatusCode, util.TruncateBody(respBody))
+		return nil, fmt.Errorf("aliyun api error: status %d", resp.StatusCode) // the body may echo the identity data sent
+	}
+	respBody, err := util.ReadResponse(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("aliyun: %w", err)
 	}
 	return respBody, nil
 }

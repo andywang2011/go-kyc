@@ -7,13 +7,14 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"github.com/andywang2011/go-kyc"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/andywang2011/go-kyc"
 )
 
 func TestNewStripeIdentityInvalidConfig(t *testing.T) {
@@ -62,7 +63,7 @@ func TestStripeStartStatusWebhook(t *testing.T) {
 		t.Fatalf("Status() = %+v, %v", st, err)
 	}
 
-	webhookBody := []byte(`{"type":"identity.verification_session.verified","data":{"object":{"id":"vs_123","status":"verified"}}}`)
+	webhookBody := []byte(`{"id":"evt_9","type":"identity.verification_session.verified","data":{"object":{"id":"vs_123","status":"verified"}}}`)
 	h := http.Header{}
 	h.Set("Stripe-Signature", signTimestamped("whsec_test", time.Now().Unix(), webhookBody))
 	ev, err := p.VerifyWebhook(context.Background(), h, webhookBody)
@@ -97,7 +98,7 @@ func newStripeWithClock(t *testing.T, secret string, tolerance time.Duration, no
 	return p
 }
 
-const stripeWebhookBody = `{"type":"identity.verification_session.verified","data":{"object":{"id":"vs_1","status":"verified"}}}`
+const stripeWebhookBody = `{"id":"evt_1","type":"identity.verification_session.verified","data":{"object":{"id":"vs_1","status":"verified"}}}`
 
 func TestStripeWebhookSignatures(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
@@ -117,7 +118,6 @@ func TestStripeWebhookSignatures(t *testing.T) {
 		{name: "valid", secret: "whsec", header: valid},
 		{name: "valid with rotated extra v1", secret: "whsec", header: valid + ",v1=deadbeef"},
 		{name: "valid within tolerance", secret: "whsec", header: signTimestamped("whsec", now.Unix()-299, body)},
-		{name: "valid old timestamp, tolerance disabled", secret: "whsec", tolerance: -1, header: signTimestamped("whsec", now.Unix()-86400, body)},
 		{name: "missing header", secret: "whsec", header: "", wantErr: kyc.ErrWebhookSignatureMissing},
 		{name: "blank header", secret: "whsec", header: "   ", wantErr: kyc.ErrWebhookSignatureMissing},
 		{name: "forged with wrong secret", secret: "whsec", header: other, wantErr: kyc.ErrWebhookSignatureInvalid},

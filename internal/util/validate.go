@@ -51,3 +51,17 @@ func RequireExternalID(id string) error {
 	}
 	return nil
 }
+
+// RequireProviderURL checks a URL a provider returned for the user's browser to
+// open: absolute https (http only for a loopback host, for local mocks). Empty is
+// allowed. A javascript:, data: or scheme-less value from a compromised or
+// confused provider must never reach a redirect.
+func RequireProviderURL(raw string) error {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	if err := RequireSecureBaseURL(raw); err != nil {
+		return errors.New("kyc provider returned an unsafe redirect url")
+	}
+	return nil
+}

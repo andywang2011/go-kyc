@@ -3,12 +3,13 @@ package aliyun
 import (
 	"context"
 	"encoding/json"
-	"github.com/andywang2011/go-kyc"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/andywang2011/go-kyc"
 )
 
 // Documented DescribeFaceVerify response shape (Passed is T or F).

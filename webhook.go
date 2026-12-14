@@ -2,7 +2,6 @@ package kyc
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/andywang2011/go-kyc/internal/util"
@@ -23,7 +22,9 @@ var (
 	ErrWebhookTimestampOutOfTolerance = util.ErrTimestampOutOfTolerance
 	// ErrWebhookDuplicate is returned when the same event ID is delivered again
 	// inside the webhook tolerance window.
-	ErrWebhookDuplicate = errors.New("kyc webhook duplicate event")
+	ErrWebhookDuplicate = util.ErrDuplicateEvent
+	// ErrWebhookBodyTooLarge is returned when a webhook body exceeds 1 MiB.
+	ErrWebhookBodyTooLarge = util.ErrBodyTooLarge
 )
 
 // WebhookEventStore remembers delivered webhook events. ClaimEvent atomically records

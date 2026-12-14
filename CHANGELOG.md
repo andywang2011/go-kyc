@@ -8,6 +8,20 @@
 
 ## [Unreleased]
 
+### Changed (behaviour)
+
+- A negative `WebhookTolerance` is now invalid (`Validate` error) instead of disabling the timestamp check: a signed webhook without a freshness window can be replayed forever.
+- Stripe webhooks are de-duplicated by event id (`stripe.Config.EventStore`, like Persona); a webhook without an event id is rejected.
+- A redirect URL returned by a provider must be absolute https (http for loopback) or the call fails, so a confused provider cannot hand `javascript:` or `data:` to the user's browser.
+- The default HTTP client never follows redirects.
+
+### Security
+
+- Aliyun API errors no longer include the response body (it can echo the identity data sent).
+- Response bodies larger than 1 MiB or unreadable are an error instead of a truncated parse; webhook bodies above 1 MiB are refused (`ErrWebhookBodyTooLarge`).
+- `StartRequest` has `String` / `GoString` / `LogValue` that mask `CertName`, `CertNo` and `MetaInfo`.
+- `NewFake` documents that it must not be used in production (its webhook has no signature); its redirect URL escapes the return URL.
+
 ### Security
 
 - `Start` requires `ReturnURL` to be an absolute http(s) URL; `javascript:`, `data:`, relative and scheme-relative values are refused before reaching the provider, which redirects the user's browser there. **Behaviour change.**

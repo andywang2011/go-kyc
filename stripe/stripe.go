@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/andywang2011/go-kyc"
-	"github.com/andywang2011/go-kyc/internal/util"
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/andywang2011/go-kyc"
+	"github.com/andywang2011/go-kyc/internal/util"
 )
 
 type stripeIdentityProvider struct {
@@ -20,6 +20,7 @@ type stripeIdentityProvider struct {
 	baseURL          string
 	client           kyc.HTTPDoer
 	now              func() time.Time
+	events           util.Deduper
 }
 
 // New creates a Stripe Identity verification provider stub.
@@ -38,6 +39,7 @@ func New(cfg Config) (kyc.Provider, error) {
 		baseURL:          cfg.resolvedBaseURL(),
 		client:           client,
 		now:              time.Now,
+		events:           util.Deduper{Store: cfg.EventStore},
 	}, nil
 }
 
@@ -69,11 +71,14 @@ func (p *stripeIdentityProvider) Start(ctx context.Context, req kyc.StartRequest
 	}
 	defer resp.Body.Close()
 
-	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	respBody, rerr := util.ReadResponse(resp.Body)
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return kyc.StartResult{}, fmt.Errorf("stripe api error: status %d", resp.StatusCode) // the body may hold personal data
 	}
 
+	if rerr != nil {
+		return kyc.StartResult{}, fmt.Errorf("stripe: %w", rerr)
+	}
 	var parsed struct {
 		ID     string `json:"id"`
 		URL    string `json:"url"`
@@ -84,6 +89,9 @@ func (p *stripeIdentityProvider) Start(ctx context.Context, req kyc.StartRequest
 	}
 	if parsed.ID == "" {
 		return kyc.StartResult{}, fmt.Errorf("stripe missing session id")
+	}
+	if err := util.RequireProviderURL(parsed.URL); err != nil {
+		return kyc.StartResult{}, err
 	}
 	return kyc.StartResult{ExternalID: parsed.ID, RedirectURL: parsed.URL}, nil
 }
@@ -107,11 +115,14 @@ func (p *stripeIdentityProvider) Status(ctx context.Context, externalID string) 
 	}
 	defer resp.Body.Close()
 
-	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	respBody, rerr := util.ReadResponse(resp.Body)
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return kyc.StatusResult{}, fmt.Errorf("stripe api error: status %d", resp.StatusCode) // the body may hold personal data
 	}
 
+	if rerr != nil {
+		return kyc.StatusResult{}, fmt.Errorf("stripe: %w", rerr)
+	}
 	var parsed struct {
 		ID     string `json:"id"`
 		Status string `json:"status"`
@@ -130,7 +141,7 @@ func (p *stripeIdentityProvider) Status(ctx context.Context, externalID string) 
 // HMAC-SHA256 over "<timestamp>.<payload>" with the webhook secret, enforces the
 // timestamp tolerance, and then parses the identity verification session event.
 // It returns ErrWebhookUnverifiable when no webhook secret is configured.
-func (p *stripeIdentityProvider) VerifyWebhook(_ context.Context, headers http.Header, body []byte) (kyc.WebhookEvent, error) {
+func (p *stripeIdentityProvider) VerifyWebhook(ctx context.Context, headers http.Header, body []byte) (kyc.WebhookEvent, error) {
 	if err := util.VerifyTimestampedHMAC(p.webhookSecret, headers.Get("Stripe-Signature"), body, p.webhookTolerance, p.now()); err != nil {
 		return kyc.WebhookEvent{}, fmt.Errorf("stripe webhook: %w", err)
 	}
@@ -155,6 +166,9 @@ func (p *stripeIdentityProvider) VerifyWebhook(_ context.Context, headers http.H
 	st, err := mapStripeStatus(obj.Status)
 	if err != nil {
 		return kyc.WebhookEvent{}, err
+	}
+	if err := p.events.Claim(ctx, envelope.ID, p.webhookTolerance, p.now()); err != nil {
+		return kyc.WebhookEvent{}, fmt.Errorf("stripe webhook: %w", err)
 	}
 	return kyc.WebhookEvent{
 		ExternalID: obj.ID,

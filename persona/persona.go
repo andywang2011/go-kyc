@@ -5,14 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/andywang2011/go-kyc"
-	"github.com/andywang2011/go-kyc/internal/util"
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
+
+	"github.com/andywang2011/go-kyc"
+	"github.com/andywang2011/go-kyc/internal/util"
 )
 
 type personaProvider struct {
@@ -23,9 +22,7 @@ type personaProvider struct {
 	baseURL          string
 	client           kyc.HTTPDoer
 	now              func() time.Time
-	mu               sync.Mutex
-	seenEvents       map[string]time.Time
-	eventStore       kyc.WebhookEventStore
+	events           util.Deduper
 }
 
 // New creates a Persona inquiry provider stub.
@@ -45,7 +42,7 @@ func New(cfg Config) (kyc.Provider, error) {
 		baseURL:          cfg.resolvedBaseURL(),
 		client:           client,
 		now:              time.Now,
-		eventStore:       cfg.EventStore,
+		events:           util.Deduper{Store: cfg.EventStore},
 	}, nil
 }
 
@@ -87,11 +84,14 @@ func (p *personaProvider) Start(ctx context.Context, req kyc.StartRequest) (kyc.
 	}
 	defer resp.Body.Close()
 
-	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	respBody, rerr := util.ReadResponse(resp.Body)
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return kyc.StartResult{}, fmt.Errorf("persona api error: status %d", resp.StatusCode) // the body may hold personal data
 	}
 
+	if rerr != nil {
+		return kyc.StartResult{}, fmt.Errorf("persona: %w", rerr)
+	}
 	var parsed struct {
 		Data struct {
 			ID         string `json:"id"`
@@ -105,6 +105,9 @@ func (p *personaProvider) Start(ctx context.Context, req kyc.StartRequest) (kyc.
 	}
 	if parsed.Data.ID == "" {
 		return kyc.StartResult{}, fmt.Errorf("persona missing inquiry id")
+	}
+	if err := util.RequireProviderURL(parsed.Data.Attributes.RedirectURI); err != nil {
+		return kyc.StartResult{}, err
 	}
 	return kyc.StartResult{
 		ExternalID:  parsed.Data.ID,
@@ -131,11 +134,14 @@ func (p *personaProvider) Status(ctx context.Context, externalID string) (kyc.St
 	}
 	defer resp.Body.Close()
 
-	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	respBody, rerr := util.ReadResponse(resp.Body)
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return kyc.StatusResult{}, fmt.Errorf("persona api error: status %d", resp.StatusCode) // the body may hold personal data
 	}
 
+	if rerr != nil {
+		return kyc.StatusResult{}, fmt.Errorf("persona: %w", rerr)
+	}
 	var parsed struct {
 		Data struct {
 			ID         string `json:"id"`
@@ -211,37 +217,9 @@ func (p *personaProvider) VerifyWebhook(ctx context.Context, headers http.Header
 }
 
 func (p *personaProvider) claimEvent(ctx context.Context, id string, now time.Time) error {
-	if strings.TrimSpace(id) == "" {
-		return fmt.Errorf("persona webhook missing event id")
+	if err := p.events.Claim(ctx, id, p.webhookTolerance, now); err != nil {
+		return fmt.Errorf("persona webhook: %w", err)
 	}
-	window := p.webhookTolerance
-	if window <= 0 {
-		window = util.DefaultWebhookTolerance
-	}
-	if p.eventStore != nil {
-		first, err := p.eventStore.ClaimEvent(ctx, id, window)
-		if err != nil {
-			return fmt.Errorf("persona webhook: claim event: %w", err)
-		}
-		if !first {
-			return fmt.Errorf("persona webhook: %w", kyc.ErrWebhookDuplicate)
-		}
-		return nil
-	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.seenEvents == nil {
-		p.seenEvents = make(map[string]time.Time)
-	}
-	for seenID, at := range p.seenEvents {
-		if now.Sub(at) > window {
-			delete(p.seenEvents, seenID)
-		}
-	}
-	if at, ok := p.seenEvents[id]; ok && now.Sub(at) <= window {
-		return fmt.Errorf("persona webhook: %w", kyc.ErrWebhookDuplicate)
-	}
-	p.seenEvents[id] = now
 	return nil
 }
 

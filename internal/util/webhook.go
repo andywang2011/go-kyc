@@ -10,6 +10,9 @@ import (
 	"time"
 )
 
+// MaxWebhookBody bounds the body a webhook verification will hash and parse.
+const MaxWebhookBody = 1 << 20
+
 // DefaultWebhookTolerance is the maximum allowed clock skew between the
 // webhook timestamp and the local clock when no tolerance is configured.
 const DefaultWebhookTolerance = 5 * time.Minute
@@ -24,6 +27,8 @@ var (
 	// ErrSignatureInvalid is returned when the signature header is malformed
 	// or does not match the payload.
 	ErrSignatureInvalid = errors.New("kyc webhook signature invalid")
+	// ErrBodyTooLarge is returned when a webhook body exceeds MaxWebhookBody.
+	ErrBodyTooLarge = errors.New("kyc webhook body too large")
 	// ErrTimestampOutOfTolerance is returned when the signed timestamp is
 	// outside the allowed tolerance window.
 	ErrTimestampOutOfTolerance = errors.New("kyc webhook timestamp outside tolerance")
@@ -97,13 +102,17 @@ func signedPayload(ts int64, body []byte) []byte {
 }
 
 // VerifyTimestampedHMAC verifies a "t=,v1=" header against body.
-// A negative tolerance disables the timestamp check; zero uses the default.
+// Zero tolerance uses the default; a negative one is rejected as invalid, since
+// a signed webhook without a freshness window can be replayed forever.
 func VerifyTimestampedHMAC(secret, header string, body []byte, tolerance time.Duration, now time.Time) error {
 	if strings.TrimSpace(secret) == "" {
 		return ErrUnverifiable
 	}
 	if strings.TrimSpace(header) == "" {
 		return ErrSignatureMissing
+	}
+	if len(body) > MaxWebhookBody {
+		return ErrBodyTooLarge
 	}
 	sig, err := parseSignatureHeader(header)
 	if err != nil {
@@ -119,14 +128,15 @@ func VerifyTimestampedHMAC(secret, header string, body []byte, tolerance time.Du
 	if tolerance == 0 {
 		tolerance = DefaultWebhookTolerance
 	}
-	if tolerance > 0 {
-		skew := now.Sub(time.Unix(sig.timestamp, 0))
-		if skew < 0 {
-			skew = -skew
-		}
-		if skew > tolerance {
-			return ErrTimestampOutOfTolerance
-		}
+	if tolerance < 0 {
+		return ErrTimestampOutOfTolerance // fail closed on a misconfigured window
+	}
+	skew := now.Sub(time.Unix(sig.timestamp, 0))
+	if skew < 0 {
+		skew = -skew
+	}
+	if skew > tolerance {
+		return ErrTimestampOutOfTolerance
 	}
 	return nil
 }
