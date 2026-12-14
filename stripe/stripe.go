@@ -109,7 +109,7 @@ func (p *stripeIdentityProvider) Status(ctx context.Context, externalID string) 
 
 	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return kyc.StatusResult{}, fmt.Errorf("stripe api error: status %d: %s", resp.StatusCode, strings.TrimSpace(string(respBody)))
+		return kyc.StatusResult{}, fmt.Errorf("stripe api error: status %d", resp.StatusCode) // the body may hold personal data
 	}
 
 	var parsed struct {
@@ -136,6 +136,7 @@ func (p *stripeIdentityProvider) VerifyWebhook(_ context.Context, headers http.H
 	}
 
 	var envelope struct {
+		ID   string `json:"id"`
 		Type string `json:"type"`
 		Data struct {
 			Object struct {
@@ -157,6 +158,7 @@ func (p *stripeIdentityProvider) VerifyWebhook(_ context.Context, headers http.H
 	}
 	return kyc.WebhookEvent{
 		ExternalID: obj.ID,
+		EventID:    envelope.ID,
 		Status:     st,
 		EventType:  envelope.Type,
 	}, nil
@@ -171,9 +173,7 @@ func mapStripeStatus(raw string) (kyc.Status, error) {
 	case "canceled", "failed":
 		return kyc.StatusRejected, nil
 	default:
-		if raw == "" {
-			return kyc.StatusPending, nil
-		}
+		// Unknown or empty: not approved, and not final.
 		return kyc.StatusPending, nil
 	}
 }

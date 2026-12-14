@@ -3,6 +3,7 @@ package stripe
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -37,6 +38,9 @@ func (c Config) Validate() error {
 	if strings.TrimSpace(c.SecretKey) == "" {
 		return errors.New("stripe secret key is not set")
 	}
+	if err := util.RequireSecureBaseURL(c.BaseURL); err != nil {
+		return fmt.Errorf("%s: %w", "stripe", err)
+	}
 	return nil
 }
 
@@ -55,3 +59,6 @@ func (c Config) String() string {
 
 // GoString keeps %#v from leaking secrets.
 func (c Config) GoString() string { return c.String() }
+
+// LogValue implements slog.LogValuer so slog handlers (JSON included) print the masked form.
+func (c Config) LogValue() slog.Value { return slog.StringValue(c.String()) }

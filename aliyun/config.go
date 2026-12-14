@@ -3,6 +3,7 @@ package aliyun
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 
 	"github.com/andywang2011/go-kyc"
@@ -43,6 +44,9 @@ func (c Config) Validate() error {
 	if strings.TrimSpace(c.SceneID) == "" {
 		return errors.New("aliyun scene id is not set")
 	}
+	if err := util.RequireSecureBaseURL(c.BaseURL); err != nil {
+		return fmt.Errorf("%s: %w", "aliyun", err)
+	}
 	return nil
 }
 
@@ -61,3 +65,6 @@ func (c Config) String() string {
 
 // GoString keeps %#v from leaking secrets.
 func (c Config) GoString() string { return c.String() }
+
+// LogValue implements slog.LogValuer so slog handlers (JSON included) print the masked form.
+func (c Config) LogValue() slog.Value { return slog.StringValue(c.String()) }

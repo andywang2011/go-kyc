@@ -9,6 +9,7 @@ import (
 	"github.com/andywang2011/go-kyc/internal/util"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -88,7 +89,7 @@ func (p *personaProvider) Start(ctx context.Context, req kyc.StartRequest) (kyc.
 
 	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return kyc.StartResult{}, fmt.Errorf("persona api error: status %d: %s", resp.StatusCode, strings.TrimSpace(string(respBody)))
+		return kyc.StartResult{}, fmt.Errorf("persona api error: status %d", resp.StatusCode) // the body may hold personal data
 	}
 
 	var parsed struct {
@@ -117,7 +118,7 @@ func (p *personaProvider) Status(ctx context.Context, externalID string) (kyc.St
 		return kyc.StatusResult{}, err
 	}
 
-	reqURL := p.baseURL + createInquiryPath + "/" + externalID
+	reqURL := p.baseURL + createInquiryPath + "/" + url.PathEscape(externalID)
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, http.NoBody)
 	if err != nil {
 		return kyc.StatusResult{}, fmt.Errorf("persona create request: %w", err)
@@ -132,7 +133,7 @@ func (p *personaProvider) Status(ctx context.Context, externalID string) (kyc.St
 
 	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return kyc.StatusResult{}, fmt.Errorf("persona api error: status %d: %s", resp.StatusCode, strings.TrimSpace(string(respBody)))
+		return kyc.StatusResult{}, fmt.Errorf("persona api error: status %d", resp.StatusCode) // the body may hold personal data
 	}
 
 	var parsed struct {

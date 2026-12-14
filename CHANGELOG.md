@@ -8,6 +8,18 @@
 
 ## [Unreleased]
 
+### Security
+
+- `Start` requires `ReturnURL` to be an absolute http(s) URL; `javascript:`, `data:`, relative and scheme-relative values are refused before reaching the provider, which redirects the user's browser there. **Behaviour change.**
+- `BaseURL` overrides (stripe, persona, aliyun) must be https, or http on a loopback host. **Behaviour change.**
+- Stripe and Persona `Status`/`Start` errors no longer echo the response body (it can hold identity data); the status code remains.
+- Persona `Status` path-escapes the external id (`../` could reach other API paths).
+- `Config.LogValue` on all three backends: slog JSON handlers print the masked form.
+
+### Added
+
+- Stripe `VerifyWebhook` fills `WebhookEvent.EventID` (the Stripe event id) so callers can dedupe with a `WebhookEventStore`, as Persona already allowed.
+
 ## [0.5.0] - 2026-12-13
 
 ### Changed (BREAKING)
