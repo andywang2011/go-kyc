@@ -6,7 +6,7 @@ globs:
 
 # go-kyc
 
-Source of truth: [CLAUDE.md](../../CLAUDE.md). General standard: `docs/GO_LIBS.md`.
+Source of truth: [CLAUDE.md](../../CLAUDE.md). Contributor rules: [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 - Entry points: `NewFake` in the root package, and `aliyun.New`, `stripe.New` and `persona.New` in their subpackages.
 - `Provider`: `Start`, `Status`, and `VerifyWebhook` (HMAC, tolerance, `ErrWebhookUnverifiable`).
