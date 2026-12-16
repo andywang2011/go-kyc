@@ -1,13 +1,16 @@
-# go-kyc AI 开发上下文
+# go-kyc AI development context
 
-> 单一事实源（中文）。`AGENTS.md` 是指向本文件的符号链接。
-> 下列文件在上游 monorepo 里，不随本仓库发布：仓库总规则（monorepo 根 `AGENTS.md`）、建库/发布规范（`docs/GO_LIBS.md`）、职责索引（`GO_MODULES.md`）。
+> Single source of truth. `AGENTS.md` is a symlink to this file.
+> These files live in the upstream monorepo and are not published with this
+> repository: the repository-wide rules (monorepo root `AGENTS.md`), the library
+> authoring and release standard (`docs/GO_LIBS.md`), and the module index
+> (`GO_MODULES.md`).
 
-## 定位
+## Scope
 
-- 独立 module `github.com/andywang2011/go-kyc`：实人 / 身份核验多提供商统一 `Provider`。
-- 不依赖其他 go-*；消费方：demo API（开户、合规核验流程）。
-- 已发布 v0.2.0。
+- Standalone module `github.com/andywang2011/go-kyc`: a unified `Provider` over several identity-verification backends.
+- Depends on no other go-*. Consumers: the demo APIs, for onboarding and compliance checks.
+- `git tag` and the CHANGELOG are authoritative for versions.
 
 ## Commands
 
@@ -16,33 +19,33 @@ go build ./... && go test ./...
 go doc .
 ```
 
-## API 概览（详见 doc.go / README）
+## API overview (see doc.go / README for detail)
 
-| 入口 | 说明 |
+| Entry point | Notes |
 |---|---|
-| `NewFake(cfg) Provider`（留在根包） | 本地假实现（无 HTTP） |
-| `aliyun.New(aliyun.Config) (kyc.Provider, error)` | 阿里云实人认证（子包 `aliyun/`） |
-| `stripe.New(stripe.Config) (kyc.Provider, error)` | Stripe Identity（子包 `stripe/`） |
-| `persona.New(persona.Config) (kyc.Provider, error)` | Persona（子包 `persona/`） |
-| `client_iface.go` | `Provider`：`Start` / `Status` / `VerifyWebhook` |
-| `webhook.go` | 根包只留 `WebhookEventStore` 与 `ErrWebhook*`；HMAC 验签在 `internal/util`（Stripe/Persona 共用） |
-| `internal/util` | 子包共用：默认 HTTP client、body 截断、校验、HMAC 验签、密钥脱敏 |
+| `NewFake(cfg FakeConfig) Provider` (stays in the root package) | A local fake, with no HTTP |
+| `aliyun.New(aliyun.Config) (kyc.Provider, error)` | Alibaba Cloud real-name verification (subpackage `aliyun/`) |
+| `stripe.New(stripe.Config) (kyc.Provider, error)` | Stripe Identity (subpackage `stripe/`) |
+| `persona.New(persona.Config) (kyc.Provider, error)` | Persona (subpackage `persona/`) |
+| `client_iface.go` | `Provider`: `Start`, `Status`, `VerifyWebhook` |
+| `webhook.go` | The root package keeps only `WebhookEventStore` and the `ErrWebhook*` values; HMAC verification lives in `internal/util`, shared by Stripe and Persona |
+| `internal/util` | Shared by the subpackages: the default HTTP client, body truncation, validation, HMAC verification, and secret redaction |
 
-边界：**无 ConfigDefault**——各后端独立 `*Config`；HTTP client 可注入；webhook secret 未配置时 `VerifyWebhook` 返回 `ErrWebhookUnverifiable`。
+Boundary: **there is no ConfigDefault** — each backend has its own `*Config`. The HTTP client is injectable. When no webhook secret is configured, `VerifyWebhook` returns `ErrWebhookUnverifiable`.
 
-## 设计约束（doc.go 为事实源）
+## Design constraints (doc.go is the source of truth)
 
-- 调用方注入配置与可选 HTTP client；无 viper / 不读环境变量 / 无 `Fatal` / 无单例。
-- 会话由 `Start` 创建并返回 redirect URL；`Status` 按 external ID 查询；webhook 常数时间比较 + 时间窗（默认 5 分钟 `WebhookTolerance`）。
-- API key、webhook secret、证件信息禁入日志。
+- The caller injects the configuration and an optional HTTP client. No viper, no environment reads, no `Fatal`, no singletons.
+- `Start` creates the session and returns a redirect URL; `Status` queries by external id. Webhook verification uses a constant-time comparison plus a freshness window (`WebhookTolerance`, five minutes by default).
+- API keys, webhook secrets and identity-document data never reach a log.
 
-## 改库规则
+## Rules for changing this library
 
-- `Provider` 三方法语义或 `StartResult`/`StatusResult` 变更 = 破坏性 → CHANGELOG + major；新增后端走 minor。
-- Webhook 验签行为变更 → CHANGELOG + 提醒人打 tag（安全敏感）。
-- 测试：httptest + `NewFake`；各 provider *_test；webhook 边界（过期签名、缺失 secret）。
-- README 仅四段；Quick start 与 `example_test.go` 逐字一致；导出标识符英文 godoc。
+- A change to the semantics of the three `Provider` methods, or to `StartResult` or `StatusResult`, is breaking → CHANGELOG plus a major version. A new backend is a minor version.
+- A change to webhook verification behaviour is security sensitive → CHANGELOG, then ask the maintainer to tag.
+- Tests: httptest plus `NewFake`; a `*_test` per provider; webhook edges such as an expired signature or a missing secret.
+- The README has exactly four sections; the Quick start stays word for word identical to `example_test.go`. Every exported identifier carries English godoc.
 
-## 文档索引
+## Document index
 
 [doc.go](doc.go) · [README.md](README.md) · [CHANGELOG.md](CHANGELOG.md) · example_test.go · `docs/GO_LIBS.md`

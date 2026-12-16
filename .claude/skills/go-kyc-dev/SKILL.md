@@ -6,27 +6,28 @@ description: >-
   go-kyc itself or a defect is found. Not for writing demo onboarding flows.
 ---
 
-# go-kyc 库开发
+# Working on the go-kyc library
 
-事实以 [CLAUDE.md](../../../CLAUDE.md) 为单一事实源；通用规范见 `docs/GO_LIBS.md`。
+[CLAUDE.md](../../../CLAUDE.md) is the single source of truth; the general
+standard is `docs/GO_LIBS.md`.
 
 ## Hard rules
 
-- `Provider`（Start/Status/VerifyWebhook）= 契约；破坏性变更 → CHANGELOG + major；新后端 → minor。
-- Webhook HMAC 与时间窗变更是安全敏感 → CHANGELOG + 明确测试。
-- 无 viper/env/Fatal/单例；HTTP client 可注入；证件与 secret 禁入日志。
-- 提醒人打 tag；不碰应用侧 go.mod。
+- `Provider` (`Start`, `Status`, `VerifyWebhook`) is a contract: a breaking change takes CHANGELOG plus a major version, and a new backend is a minor version.
+- A change to the webhook HMAC or the freshness window is security sensitive → CHANGELOG plus explicit tests.
+- No viper, no environment reads, no Fatal, no singletons. The HTTP client is injectable. Identity-document data and secrets never reach a log.
+- Ask the maintainer to tag; do not touch the application side's `go.mod`.
 
-## 流程
+## Procedure
 
-1. 读 [doc.go](../../../doc.go) + `webhook.go` + `go doc .`。
-2. 实现 + 测试（`NewFake`、httptest、webhook 过期/错签/无 secret）。
-3. 同步 doc.go / example_test.go / CHANGELOG.md。
-4. `go build ./... && go test ./...`。
-5. 提醒打 tag。
+1. Read [doc.go](../../../doc.go), `webhook.go` and `go doc .`.
+2. Implement, with tests using `NewFake` and httptest, plus webhook cases: expired, wrongly signed, and no secret configured.
+3. Keep `doc.go`, `example_test.go` and `CHANGELOG.md` in step.
+4. Run `go build ./... && go test ./...`.
+5. Ask the maintainer to tag.
 
 ## Done checklist
 
-- [ ] VerifyWebhook 常数时间与 tolerance 有测试
-- [ ] 各 Provider Start/Status 主路径有 httptest 或 Fake
-- [ ] CHANGELOG / example 已同步；已提醒打 tag
+- [ ] `VerifyWebhook`'s constant-time comparison and tolerance are covered by tests
+- [ ] Each provider's `Start` and `Status` happy path has an httptest or a Fake
+- [ ] CHANGELOG and examples are in step, and a tag has been requested

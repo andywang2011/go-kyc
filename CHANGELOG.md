@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- The AI agent-context files (`CLAUDE.md` / `AGENTS.md`, `.claude/skills/*/SKILL.md`, `.cursor/rules/*.mdc`) are now in English, so a consumer's coding agent can read the architecture rules it is expected to follow. `scripts/check_no_han.py` no longer exempts them, and now also covers `.mdc` and `.sql`, so this cannot regress.
+- Corrected the constructors named in the Cursor rule: `NewAliyunRealName`, `NewStripeIdentity` and `NewPersona` do not exist. The API is `NewFake` in the root package and `aliyun.New`, `stripe.New` and `persona.New` in the subpackages.
 - Agent-context files (`CLAUDE.md` / `AGENTS.md`, `.claude/skills/*/SKILL.md`, `.cursor/rules/*.mdc`) no longer link to monorepo files that are not published with this repository; those references are now plain text. The `.cursor/rules` glob matches this repository's own files instead of a path that only exists in the monorepo.
 - The stale `0.2.1` entry no longer sits above `[Unreleased]`; it is back in release order. Added the Keep a Changelog preamble.
 
