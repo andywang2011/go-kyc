@@ -1,12 +1,12 @@
 ---
 description: go-kyc 库修改约定（多 Provider、Start/Status/Webhook）
 globs:
-  - "go-kyc/**/*"
+  - "**/*"
 ---
 
 # go-kyc
 
-事实源 [CLAUDE.md](../../CLAUDE.md)；通用规范 [docs/GO_LIBS.md](../../../docs/GO_LIBS.md)。
+事实源 [CLAUDE.md](../../CLAUDE.md)；通用规范 `docs/GO_LIBS.md`。
 
 - 入口 `NewFake` / `NewAliyunRealName` / `NewStripeIdentity` / `NewPersona`。
 - `Provider`：Start、Status、VerifyWebhook（HMAC、tolerance、ErrWebhookUnverifiable）。
