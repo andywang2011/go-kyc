@@ -44,7 +44,7 @@ Boundary: **there is no ConfigDefault** — each backend has its own `*Config`. 
 - A change to the semantics of the three `Provider` methods, or to `StartResult` or `StatusResult`, is breaking → CHANGELOG plus a major version. A new backend is a minor version.
 - A change to webhook verification behaviour is security sensitive → CHANGELOG, then ask the maintainer to tag.
 - Tests: httptest plus `NewFake`; a `*_test` per provider; webhook edges such as an expired signature or a missing secret.
-- The README has exactly four sections; the Quick start stays word for word identical to `example_test.go`. Every exported identifier carries English godoc.
+- The README has exactly four sections (Install / Quick start / Examples / License). The Quick start shows how an application actually calls the library and must contain no test scaffolding (no `httptest`, no fake server, no recorder); `example_test.go` carries the compiled proof, and the two no longer have to match word for word. Every exported identifier carries English godoc.
 
 ## Document index
 
