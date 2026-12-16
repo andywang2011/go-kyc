@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-16
+
 ### Documentation
 
 - Added runnable `Example*` coverage for the asynchronous part of a verification: driving the Fake through its status transitions, the Fake's deliberate lack of webhook verification (it must not reach production), and `stripe`'s distinction between an unverifiable webhook (`ErrWebhookUnverifiable`, no secret configured) and a wrongly signed one.
